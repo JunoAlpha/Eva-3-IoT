@@ -1,0 +1,54 @@
+name: ?? Reporte de Bug / Incidente QA
+description: Reporta un error o falla en la aplicación Android o el subsistema IoT
+title: "[BUG]: "
+labels: ["bug", "qa"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar un problema. Por favor proporciona la información detallada para su reproducción en el entorno de pruebas.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente Afectado
+      description: Selecciona el subsistema donde se manifiesta la falla.
+      options:
+        - "Capa UI (Jetpack Compose / Dashboard)"
+        - "Subsistema IoT / FSM (PeajeController / Sensores / Actuadores)"
+        - "Capa de Datos y Persistencia (Room SQLite / DAOs)"
+        - "Capa de Seguridad / Autenticación (Keystore / TOTP / PBKDF2)"
+        - "Integración Cloud / Telemetría (MQTT / Firebase)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del Error
+      description: Explica qué ocurrió de forma clara y concisa.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para Reproducir
+      description: Pasos ordenados para reproducir el comportamiento inesperado.
+      placeholder: |
+        1. Iniciar la aplicación y autenticarse como Operador.
+        2. Simular impacto físico con sensor SW-420.
+        3. Observar si la alarma conmuta a ALERTA_CHOQUE.
+    validations:
+      required: true
+  - type: input
+    id: device-info
+    attributes:
+      label: Entorno de Ejecución
+      description: Dispositivo / Emulador, versión de Android (API Level) y Gradle.
+      placeholder: "Emulador Pixel 7 - Android 14 (API 34) / Java 21 / Gradle 9.6"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Stacktrace Relevante
+      description: Pega las salidas de Logcat, Gradle o Android Lint si están disponibles.
+      render: shell
