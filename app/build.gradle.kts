@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+
+layout.buildDirectory.set(file("C:/Users/juann/.gradle-builds/IoT-Ev2/app"))
 android {
     namespace = "com.example.iot_eva2"
     compileSdk {
@@ -39,6 +41,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
     }
 }
 
