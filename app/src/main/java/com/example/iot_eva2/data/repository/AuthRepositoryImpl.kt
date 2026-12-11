@@ -1,7 +1,7 @@
 package com.example.iot_eva2.data.repository
 
 import android.content.Context
-import com.example.iot_eva2.data.firebase.FirebaseAuth
+import com.example.iot_eva2.data.supabase.SupabaseAuth
 import com.example.iot_eva2.domain.repository.IAuthRepository
 import com.example.iot_eva2.security.AuthSession
 import com.example.iot_eva2.security.LocalSecurityManager
@@ -12,7 +12,7 @@ import java.util.UUID
 
 class AuthRepositoryImpl(
     private val context: Context,
-    private val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance(),
+    private val supabaseAuth: SupabaseAuth = SupabaseAuth.getInstance(),
     private val securityManager: LocalSecurityManager = LocalSecurityManager(context),
     private val totpEngine: TotpEngine = TotpEngine()
 ) : IAuthRepository {
@@ -24,7 +24,7 @@ class AuthRepositoryImpl(
         }
         val token = "jwt_" + UUID.randomUUID().toString()
         val encToken = securityManager.encryptData(token)
-        firebaseAuth.signInWithCustomToken(encToken)
+        supabaseAuth.signInWithToken(encToken)
 
         val session = AuthSession(
             jwtToken = token,
@@ -63,6 +63,6 @@ class AuthRepositoryImpl(
     }
 
     override fun logout() {
-        firebaseAuth.signOut()
+        supabaseAuth.signOut()
     }
 }

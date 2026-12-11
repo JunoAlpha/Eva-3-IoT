@@ -16,7 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.iot_eva2.data.local.entity.PaymentEntity
@@ -42,6 +44,7 @@ fun DashboardScreen(
     val showNotificationsDialog by viewModel.showNotificationsDialog.collectAsState()
     val selectedPaymentReceipt by viewModel.selectedPaymentForReceipt.collectAsState()
     val successMessage by viewModel.successMessage.collectAsState()
+    val showIpDialog by viewModel.showIpDialog.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -87,6 +90,40 @@ fun DashboardScreen(
     if (showNotificationsDialog) {
         NotificationsDialog(
             onDismiss = { viewModel.dismissNotifications() }
+        )
+    }
+
+    if (showIpDialog) {
+        var ipText by remember { mutableStateOf(systemState.arduinoIp) }
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissIpDialog() },
+            title = { Text("IP del Arduino", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        text = "Ingresa la IP que muestra el Monitor Serie del Arduino (\"IP del Arduino: ...\"). El teléfono debe estar en la misma red Wi-Fi o ser el hotspot.",
+                        fontSize = 12.sp,
+                        color = TextoSecundario
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = ipText,
+                        onValueChange = { ipText = it },
+                        singleLine = true,
+                        label = { Text("Ej: 192.168.43.100") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.saveArduinoIp(ipText) },
+                    enabled = ipText.isNotBlank()
+                ) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissIpDialog() }) { Text("Cancelar") }
+            }
         )
     }
 
@@ -246,6 +283,7 @@ fun DashboardScreen(
                                 val dotColor = when {
                                     systemState.hasBarrierImpact -> RojoPeligro
                                     isBarrierOpen -> VerdeExito
+                                    systemState.semaphore.startsWith("YELLOW") -> Color(0xFFFFC107)
                                     else -> RojoPeligro
                                 }
                                 Box(
@@ -259,6 +297,7 @@ fun DashboardScreen(
                                     text = when {
                                         systemState.hasBarrierImpact -> "Descenso abortado"
                                         isBarrierOpen -> "Semáforo Verde"
+                                        systemState.semaphore.startsWith("YELLOW") -> "Semáforo Amarillo"
                                         else -> "Semáforo Rojo"
                                     },
                                     fontSize = 15.sp,
@@ -270,8 +309,7 @@ fun DashboardScreen(
                             Text(
                                 text = when {
                                     systemState.hasBarrierImpact -> "Servo revertido • Alarma activa"
-                                    isBarrierOpen -> "Paso autorizado"
-                                    else -> "Control de acceso activo"
+                                    else -> systemState.statusText
                                 },
                                 fontSize = 11.sp,
                                 color = TextoMuted
@@ -337,13 +375,38 @@ fun DashboardScreen(
                             .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Icono circular de auto (Clickable para alternar presencia de auto)
+                        // Estado de conexión con el Arduino (toca para configurar la IP)
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0x33FFFFFF))
+                                .clickable { viewModel.openIpDialog() }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (systemState.connected) VerdeExito else RojoPeligro)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (systemState.connected) "Arduino conectado • ${systemState.arduinoIp}"
+                                else "Sin conexión • ${systemState.arduinoIp} (tocar para cambiar)",
+                                fontSize = 11.sp,
+                                color = SurfaceWhite
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Icono de vehículo: se ilumina cuando la barrera IR detecta un auto
                         Box(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFE3F2FD))
-                                .clickable { viewModel.toggleIrVehicle() },
+                                .background(if (systemState.irDetected) Color(0xFFFFF3C4) else Color(0xFFE3F2FD)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -357,18 +420,39 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = if (systemState.irDetected) "Vehículo Detectado" else "Sin Vehículo en Vía",
+                            text = when {
+                                !systemState.connected -> "Sensor IR sin datos"
+                                systemState.irDetected -> "Vehículo Detectado"
+                                else -> "Sin Vehículo en Vía"
+                            },
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = SurfaceWhite
                         )
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Lecturas en vivo de los sensores
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            SensorReading("Barrera IR", when {
+                                systemState.irFault -> "Revisar"
+                                systemState.irDetected -> "Cortada"
+                                else -> "Libre"
+                            })
+                            SensorReading("LDR", "${systemState.ldrPercent}%")
+                            SensorReading("Pluma", "${systemState.barrierAngle}°")
+                            SensorReading("Pasadas", "${systemState.vehicleCount}")
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
 
                         // Botón central: Apertura de barrera por emergencia (Figma Imagen 5 y 6)
                         if (isBarrierOpen) {
                             Button(
-                                onClick = { /* Ya está abierta */ },
+                                onClick = { viewModel.closeBarrier() },
                                 colors = ButtonDefaults.buttonColors(containerColor = VerdeBarreraAbierta),
                                 shape = RoundedCornerShape(28.dp),
                                 modifier = Modifier
@@ -376,7 +460,7 @@ fun DashboardScreen(
                                     .height(52.dp)
                             ) {
                                 Text(
-                                    text = "Barrera abierta",
+                                    text = "Barrera abierta • Tocar para cerrar",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = SurfaceWhite
@@ -748,12 +832,26 @@ fun DashboardScreen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = "Simular Impacto",
+                                    text = "Probar Alarma Impacto",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = RojoPeligro
                                 )
                             }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = { viewModel.openIpDialog() },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Configurar IP Arduino (${systemState.arduinoIp})",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
@@ -834,5 +932,22 @@ fun PaymentItemRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SensorReading(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = SurfaceWhite
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = Color(0xFFCFE3F2)
+        )
     }
 }

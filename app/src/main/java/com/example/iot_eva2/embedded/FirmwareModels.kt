@@ -19,9 +19,33 @@ interface IActuator {
     fun getEstado(): Boolean
 }
 
-class TCRT5000Sensor(val pin: Int = 2) : ISensor {
-    override fun leer(): Boolean = true
-    override fun calibrar() {}
+/**
+ * Emisor infrarrojo HW-489 (parte 1 de la barrera IR).
+ */
+class HW489Emitter(val pin: Int = 2) : ISensor {
+    private var activo: Boolean = true
+    override fun leer(): Boolean = activo
+    override fun calibrar() { activo = true }
+}
+
+/**
+ * Receptor infrarrojo HW-490 (parte 2 de la barrera IR).
+ * Retorna true cuando el haz llega sin obstrucción; false cuando un vehículo está al medio.
+ */
+class HW490Receiver(val pin: Int = 3) : ISensor {
+    var hazRecibido: Boolean = false
+    override fun leer(): Boolean = hazRecibido
+    override fun calibrar() { hazRecibido = true }
+}
+
+/**
+ * Par infrarrojo HW-489 + HW-490: detecta vehículo cuando está al medio interrumpiendo el haz.
+ */
+class IRBarrierPair(
+    val emitter: HW489Emitter = HW489Emitter(),
+    val receiver: HW490Receiver = HW490Receiver()
+) {
+    fun vehiculoEnMedio(): Boolean = emitter.leer() && !receiver.leer()
 }
 
 class TTP223TouchSensor(val pin: Int = 4) : ISensor {
@@ -51,20 +75,6 @@ class KeyesTrafficLight(val pinRojo: Int = 5, val pinVerde: Int = 6) : IActuator
     override fun activar() { verde = true }
     override fun desactivar() { verde = false }
     override fun getEstado(): Boolean = verde
-}
-
-class ActiveBuzzer(val pin: Int = 8) : IActuator {
-    private var sonando: Boolean = false
-    override fun activar() { sonando = true }
-    override fun desactivar() { sonando = false }
-    override fun getEstado(): Boolean = sonando
-}
-
-class CabinFan(val pinRele: Int = 10) : IActuator {
-    private var encendido: Boolean = false
-    override fun activar() { encendido = true }
-    override fun desactivar() { encendido = false }
-    override fun getEstado(): Boolean = encendido
 }
 
 class Lcd16x2I2C(val i2cAddress: String = "0x27") {

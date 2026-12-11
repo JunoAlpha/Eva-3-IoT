@@ -1,7 +1,7 @@
 package com.example.iot_eva2.data.repository
 
 import android.content.Context
-import com.example.iot_eva2.data.iot.MockIotManager
+import com.example.iot_eva2.data.iot.IotManager
 import com.example.iot_eva2.data.iot.TollSystemState
 import com.example.iot_eva2.data.local.AppDatabase
 import com.example.iot_eva2.data.local.entity.AlertEntity
@@ -27,7 +27,7 @@ class TollRepository private constructor(private val context: Context) {
     private val userDao = database.userDao()
     private val paymentDao = database.paymentDao()
     private val alertDao = database.alertDao()
-    private val iotManager = MockIotManager.getInstance(context)
+    private val iotManager = IotManager.getInstance(context)
 
     val authRepository: IAuthRepository = AuthRepositoryImpl(context)
     val peajeRepository: IPeajeRepository = PeajeRepositoryImpl(iotManager)
@@ -76,33 +76,25 @@ class TollRepository private constructor(private val context: Context) {
     val unresolvedAlerts: Flow<List<AlertEntity>> = alertDao.getUnresolvedAlerts()
 
     // Acciones de Control Administrativo IoT
-    fun openEmergencyBarrier() {
-        iotManager.triggerEmergencyBarrierOpen()
-    }
+    suspend fun openEmergencyBarrier(): Result<Unit> = iotManager.openBarrier()
 
-    fun toggleLights() {
-        iotManager.toggleLights()
-    }
+    suspend fun closeBarrier(): Result<Unit> = iotManager.closeBarrier()
 
-    fun forceRestartLights() {
-        iotManager.forceRestartLights()
+    suspend fun toggleLights(): Result<Boolean> = iotManager.toggleLights()
+
+    suspend fun forceRestartLights(): Result<Boolean> = iotManager.forceRestartLights()
+
+    fun setArduinoIp(ip: String) {
+        iotManager.setArduinoIp(ip)
     }
 
     fun resolveLdrIncident() {
         iotManager.resolveLdrIncident()
     }
 
-    fun triggerSimulatedImpact() {
-        iotManager.triggerSimulatedImpact()
-    }
+    suspend fun testImpactAlarm(): Result<Boolean> = iotManager.testImpactAlarm()
 
-    fun calibrateAndUnlockBarrier() {
-        iotManager.calibrateAndUnlockBarrier()
-    }
-
-    fun toggleIrVehicle() {
-        iotManager.toggleIrVehicle()
-    }
+    suspend fun calibrateAndUnlockBarrier(): Result<Boolean> = iotManager.calibrateAndUnlockBarrier()
 
     // Autenticación Local y Seguridad
     sealed class AuthResult {

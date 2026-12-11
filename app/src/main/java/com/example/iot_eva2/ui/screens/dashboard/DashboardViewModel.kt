@@ -91,10 +91,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resolveAlert() {
         repository.resolveLdrIncident()
-        repository.calibrateAndUnlockBarrier()
         _showLdrDialog.value = false
         _showBarrierEmergencyDialog.value = false
-        _successMessage.value = "Incidente resuelto y sistema calibrado con éxito"
+        viewModelScope.launch {
+            _successMessage.value = repository.calibrateAndUnlockBarrier().fold(
+                onSuccess = { "Incidente resuelto y sistema calibrado con éxito" },
+                onFailure = { "No se pudo desbloquear la barrera: ${it.message ?: "Arduino sin respuesta"}" }
+            )
+        }
     }
 
     /**
@@ -106,9 +110,24 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val cmd = ComandoApertura(
                 autorId = currentUser.value?.email ?: "cristobal.ruiz@peaje.cl"
             )
-            repository.peajeRepository.enviarComandoApertura(cmd).collect {
-                _successMessage.value = "Apertura de barrera por emergencia realizada con éxito"
+            repository.peajeRepository.enviarComandoApertura(cmd).collect { result ->
+                _successMessage.value = result.fold(
+                    onSuccess = { "Barrera abierta: se cerrará cuando el vehículo cruce el sensor IR" },
+                    onFailure = { "No se pudo abrir la barrera: ${it.message ?: "Arduino sin respuesta"}" }
+                )
             }
+        }
+    }
+
+    /**
+     * Cerrar barrera manualmente (el Arduino lo rechaza si hay un vehículo bajo la pluma)
+     */
+    fun closeBarrier() {
+        viewModelScope.launch {
+            _successMessage.value = repository.closeBarrier().fold(
+                onSuccess = { "Barrera cerrada" },
+                onFailure = { "No se pudo cerrar la barrera: ${it.message}" }
+            )
         }
     }
 
@@ -116,17 +135,43 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
      * Alternar luces de cabina
      */
     fun toggleLights() {
-        repository.toggleLights()
-        _successMessage.value = "Interruptor de luces de caseta conmutado con éxito"
+        viewModelScope.launch {
+            _successMessage.value = repository.toggleLights().fold(
+                onSuccess = { on -> if (on) "Luz de caseta encendida" else "Luz de caseta apagada" },
+                onFailure = { "Error al conmutar luces: ${it.message ?: "Arduino sin respuesta"}" }
+            )
+        }
     }
 
     /**
      * Forzar reinicio de luces (Diálogo LDR)
      */
     fun forceRestartLights() {
-        repository.forceRestartLights()
         _showLdrDialog.value = false
-        _successMessage.value = "Reinicio forzado de luces de caseta ejecutado con éxito"
+        viewModelScope.launch {
+            _successMessage.value = repository.forceRestartLights().fold(
+                onSuccess = { "Reinicio forzado de luces de caseta ejecutado" },
+                onFailure = { "Error al reiniciar luces: ${it.message ?: "Arduino sin respuesta"}" }
+            )
+        }
+    }
+
+    // Configuración de IP del Arduino
+    private val _showIpDialog = MutableStateFlow(false)
+    val showIpDialog = _showIpDialog.asStateFlow()
+
+    fun openIpDialog() {
+        _showIpDialog.value = true
+    }
+
+    fun dismissIpDialog() {
+        _showIpDialog.value = false
+    }
+
+    fun saveArduinoIp(ip: String) {
+        repository.setArduinoIp(ip)
+        _showIpDialog.value = false
+        _successMessage.value = "IP del Arduino guardada: ${ip.trim()}"
     }
 
     /**
@@ -139,29 +184,28 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /**
-     * Simulación de impacto en barrera
+     * Prueba de la alarma de impacto en el Arduino (sensor SW-200D)
      */
     fun triggerSimulatedImpact() {
-        repository.triggerSimulatedImpact()
-        _successMessage.value = "¡Alerta Crítica! Simulación de impacto activada"
+        viewModelScope.launch {
+            _successMessage.value = repository.testImpactAlarm().fold(
+                onSuccess = { "¡Alerta Crítica! Prueba de alarma de impacto activada" },
+                onFailure = { "No se pudo probar la alarma: ${it.message ?: "Arduino sin respuesta"}" }
+            )
+        }
     }
 
     /**
      * Desbloquear y calibrar barrera tras impacto
      */
     fun calibrateAndUnlockBarrier() {
-        repository.calibrateAndUnlockBarrier()
         _showBarrierEmergencyDialog.value = false
-        _successMessage.value = "Barrera desbloqueada y calibrada exitosamente"
-    }
-
-    /**
-     * Alternar presencia de vehículo (Sensor IR)
-     */
-    fun toggleIrVehicle() {
-        repository.toggleIrVehicle()
-        val detected = repository.systemState.value.irDetected
-        _successMessage.value = if (detected) "Sensor IR: Vehículo detectado en caseta" else "Sensor IR: Vía despejada"
+        viewModelScope.launch {
+            _successMessage.value = repository.calibrateAndUnlockBarrier().fold(
+                onSuccess = { "Barrera desbloqueada y calibrada exitosamente" },
+                onFailure = { "No se pudo desbloquear la barrera: ${it.message ?: "Arduino sin respuesta"}" }
+            )
+        }
     }
 
     fun openLdrDialog() {

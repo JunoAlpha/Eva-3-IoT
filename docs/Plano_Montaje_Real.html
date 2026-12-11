@@ -1,0 +1,771 @@
+<title>Circuito real del peaje</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a build guide for students
+   IDEA the Tinkercad workbench: the circuit drawn as it looks on the canvas, wire by wire
+   PICTURE full-width board view (Uno, breadboard, parts, coloured wires); hovering a connection lights its wires
+   COLOUR canvas grey ground, ink, Arduino blue #1f6fa8 leading, wire colours as working colours
+   TYPE Inter Tight 700 + Inter, JetBrains Mono for code
+   LAYOUT laptop: title row, board full width, then steps beside the connection table, then code; phone: stacked, board scrolls sideways */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#15191c);--panel:light-dark(#ffffff,#1e2428);--ink:light-dark(#15191c,#e8ecef);--muted:light-dark(#56616a,#9aa6af);--line:light-dark(#d5dbe0,#323b42);--blue:light-dark(#1f6fa8,#5aa6e0);--warn:light-dark(#fff4d6,#3a3016)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Inter Tight",sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h2{font:700 24px/1.15 "Inter Tight",sans-serif;letter-spacing:-.01em;margin:0 0 14px}
+.lead{font-size:17px;max-width:70ch;margin:0;color:var(--muted)}
+.lead b{color:var(--ink)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;margin-bottom:20px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.4}
+.pill b{display:block;font-size:22px;font-family:"Inter Tight",sans-serif;color:var(--blue)}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow-x:auto}
+.board svg{display:block;width:100%;min-width:760px;height:auto}
+.board text{font-family:Inter,sans-serif}
+.w{transition:opacity .15s}
+svg.focus .w{opacity:.12}
+svg.focus .w.on{opacity:1}
+svg.focus .w.on polyline{stroke-width:5}
+.hint{font-size:14px;color:var(--muted);margin:10px 2px 0}
+.cols{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,3vw,40px);align-items:start}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin-bottom:10px}
+ol.steps li::marker{font-weight:700;color:var(--blue)}
+.note{background:var(--warn);border-radius:12px;padding:14px 16px;font-size:15px;margin-top:18px}
+.note p{margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel);border-radius:12px;overflow:hidden}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:13px;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr[data-id]{cursor:pointer}
+tr[data-id]:hover td,tr[data-id].on td{background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.pin{font-weight:700;white-space:nowrap}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.cmds li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.cmds code{font:600 16px "JetBrains Mono",monospace;color:var(--blue);margin-right:8px}
+.codebox{position:relative;background:#0f1418;border-radius:14px}
+.codebox pre{margin:0;padding:18px;overflow:auto;max-height:520px;color:#d7e0e6;font:13px/1.55 "JetBrains Mono",monospace}
+.copy{position:absolute;top:10px;right:10px;font:600 14px Inter,sans-serif;background:#1f6fa8;color:#fff;border:0;border-radius:8px;padding:9px 14px;min-height:40px;cursor:pointer}
+.copy:hover{background:#2a82c2}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}.head{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 8px}.stack td::before{content:attr(data-l);color:var(--muted);font-size:12px}}
+</style>
+
+<section class="band"><div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Circuito real del peaje, conectado a la app</h1>
+      <p class="lead">Este es el montaje que habla con la app por Wi-Fi: <b>Arduino UNO R4 WiFi</b> con la barrera IR real (emisor en D3, receptor KY-022 en D4). Se carga con <b>sketch_dec1b.ino</b>.</p>
+    </div>
+    <div class="pill"><b>12 conexiones</b>UNO R4 WiFi · protoboard · 5 resistencias de 220 Ω · 1 de 10 kΩ</div>
+  </div>
+  <div class="board"><svg id="pcb" viewBox="0 0 1000 680" role="img" aria-label="Plano del circuito real del peaje"></svg></div>
+  <p class="hint">Pasa el cursor (o toca) una fila de la tabla o un cable para resaltar esa conexión.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Cómo armarlo</h2>
+    <ol class="steps">
+      <li>Une <b>5V</b> del Arduino al riel <b>+</b> de la protoboard y <b>GND</b> al riel <b>−</b>. Si la protoboard tiene rieles arriba y abajo, únelos (rojo con rojo, negro con negro).</li>
+      <li>Coloca 4 LED visibles: blanco (luz de caseta), rojo, amarillo y verde, con la pata corta (cátodo) hacia el riel −. Cada pata larga lleva una resistencia de <b>220 Ω</b> hacia su pin.</li>
+      <li><b>Emisor IR</b>: LED infrarrojo de 940 nm (o KY-005) con su resistencia de 220 Ω a <b>D3</b>, cátodo a −. Lleva sus patas con cables largos hasta un lado de la vía.</li>
+      <li><b>Receptor IR KY-022</b>: pin <b>S</b> a <b>D4</b>, pin central a <b>5V</b>, pin <b>−</b> a GND. Ponlo al otro lado de la vía, <b>enfrentado al emisor</b>, a 30–50 cm.</li>
+      <li><b>LDR</b>: una pata a 5V, la otra a <b>A0</b>; desde A0, una resistencia de <b>10 kΩ</b> a GND. Apunta el LDR hacia el LED blanco.</li>
+      <li>Conecta directo: <b>servo</b> (naranja a D9, rojo a 5V, café a GND), <b>buzzer</b> (+ a D5), <b>SW-200D</b> (D2), <b>pulsador</b> (D7) e <b>interruptor</b> (pata central a D8). Su otra pata va a GND, sin resistencia.</li>
+      <li>Carga <b>sketch_dec1b.ino</b> en la placa con el nombre y la clave de tu Wi-Fi (abajo).</li>
+    </ol>
+    <div class="note">
+      <p><b>Diferencias con el plano de Tinkercad.</b> La placa es la UNO R4 WiFi; D3 es un LED infrarrojo, no uno violeta; D4 es el receptor KY-022, no el interruptor «Vehículo».</p>
+      <p style="margin:0">Pulsador, SW-200D e interruptor van <b>sin resistencia</b>: el código usa la interna (INPUT_PULLUP). Si el servo reinicia el Arduino, aliméntalo con 5V aparte y GND común.</p>
+    </div>
+  </div>
+  <div>
+    <h2>Conexiones</h2>
+    <table class="stack" id="tbl"><thead><tr><th>Pin</th><th>Componente</th><th>Conexión</th><th>Resistencia</th></tr></thead><tbody></tbody></table>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Conectarlo con la app</h2>
+  <ol class="steps" style="max-width:80ch;margin-bottom:18px">
+    <li>En el código, cambia <b>ssid</b> y <b>pass</b> por el nombre y la clave de tu Wi-Fi o del hotspot del teléfono.</li>
+    <li>En Arduino IDE instala <b>Arduino UNO R4 Boards</b>, elige la placa y el puerto, y sube el código.</li>
+    <li>Abre el Monitor Serie a <b>115200</b>. Con el haz libre debe decir <b>Autotest IR: … 10/10</b>; anota la línea <b>IP del Arduino: 192.168.x.x</b>.</li>
+    <li>Con el teléfono en la misma red, abre la app, toca <b>Sin conexión</b> o <b>Configurar IP Arduino</b>, escribe esa IP y guarda.</li>
+    <li>El indicador pasa a verde. Corta el haz con la mano: la app muestra <b>Vehículo Detectado</b> y el semáforo pasa a amarillo.</li>
+  </ol>
+  <ul class="cmds">
+    <li><code>GET</code>/api/telemetry</li><li><code>POST</code>/api/barrier/open</li><li><code>POST</code>/api/barrier/close</li>
+    <li><code>POST</code>/api/lights/…</li><li><code>POST</code>/api/alarm/reset</li><li><code>POST</code>/api/alarm/test</li>
+  </ul>
+  <h2>Código del Arduino (sketch_dec1b.ino)</h2>
+  <div class="codebox"><button class="copy" id="copy" type="button">Copiar código</button><pre id="code">/*
+ * Smart Gateway Peaje - Firmware Arduino UNO R4 WiFi
+ * ---------------------------------------------------
+ * Sensores / actuadores:
+ *   - Barrera infrarroja (EMISOR + RECEPTOR) -&gt; detecta vehiculo cuando el haz se corta
+ *   - Sensor de vibracion SW-200D           -&gt; detecta impacto en la pluma
+ *   - LDR                                   -&gt; verifica que la luz de caseta alumbre
+ *   - Pulsador                              -&gt; apertura local (corto) / reset de alarma (3 s)
+ *   - Interruptor deslizante                -&gt; modo mantenimiento (bloquea aperturas)
+ *   - Servo SG90                            -&gt; pluma de la barrera
+ *   - Semaforo (LED rojo, amarillo, verde)
+ *   - Luz de caseta (LED blanco o rele)
+ *   - Buzzer activo
+ *
+ * Conexiones (ver informe, seccion 5):
+ *   D2  SW-200D           : una pata a D2, la otra a GND (sin resistencia, usa INPUT_PULLUP)
+ *   D3  Emisor IR         : D3 -&gt; 220 ohm -&gt; anodo LED IR; catodo a GND
+ *   D4  Receptor IR       : OUT a D4, VCC a 5V, GND a GND (KY-022 / TSOP1838)
+ *   D5  Buzzer            : + a D5, - a GND
+ *   D6  Luz caseta        : D6 -&gt; 220 ohm -&gt; LED blanco -&gt; GND
+ *   D7  Pulsador          : una pata a D7, la diagonal opuesta a GND (sin resistencia)
+ *   D8  Interruptor       : pata central a D8, una pata lateral a GND
+ *   D9  Servo             : senal (naranja) a D9, rojo a 5V, cafe a GND
+ *   D10 LED rojo          : D10 -&gt; 220 ohm -&gt; LED -&gt; GND
+ *   D11 LED amarillo      : D11 -&gt; 220 ohm -&gt; LED -&gt; GND
+ *   D12 LED verde         : D12 -&gt; 220 ohm -&gt; LED -&gt; GND
+ *   A0  LDR               : 5V -&gt; LDR -&gt; A0 -&gt; 10 kohm -&gt; GND
+ *
+ * Semaforo:
+ *   Rojo fijo           : via libre, barrera cerrada
+ *   Amarillo fijo       : vehiculo detectado, esperando pago
+ *   Verde fijo          : paso autorizado (barrera abierta)
+ *   Rojo parpadeante    : alarma de impacto (SW-200D)
+ *   Amarillo parpadeante: modo mantenimiento
+ *
+ * API HTTP (puerto 80) consumida por la app Android:
+ *   GET  /api/telemetry        -&gt; JSON con el estado de todos los sensores
+ *   POST /api/barrier/open     -&gt; abre la pluma (cierre automatico cuando el auto pasa)
+ *   POST /api/barrier/close    -&gt; cierra la pluma (solo si el haz IR esta libre)
+ *   POST /api/lights/on        -&gt; enciende luz de caseta
+ *   POST /api/lights/off       -&gt; apaga luz de caseta
+ *   POST /api/lights/toggle    -&gt; conmuta luz de caseta
+ *   POST /api/alarm/reset      -&gt; desbloquea la barrera tras un impacto
+ *   POST /api/alarm/test       -&gt; dispara la alarma de impacto (prueba)
+ */
+
+#include &quot;WiFiS3.h&quot;
+#include &lt;Servo.h&gt;
+
+// ------------------------- Configuracion Wi-Fi -------------------------
+char ssid[] = &quot;Mi_Hotspot_Movil&quot;;     // Nombre de tu red
+char pass[] = &quot;clave1234&quot;;            // Clave de tu red
+
+// ------------------------- Pines -------------------------
+const int pinVibracion     = 2;
+const int pinIREmisor      = 3;
+const int pinIRReceptor    = 4;
+const int pinBuzzer        = 5;
+const int pinLuz           = 6;
+const int pinPulsador      = 7;
+const int pinMantenimiento = 8;
+const int pinServo         = 9;
+const int pinLedRojo       = 10;
+const int pinLedAmarillo   = 11;
+const int pinLedVerde      = 12;
+const int pinLDR           = A0;
+
+// ------------------------- Configuracion IR -------------------------
+// true  : receptor demodulador 38 kHz (KY-022, TSOP1838, VS1838B...). El emisor
+//         se pulsa a 38 kHz en rafagas; un LED IR encendido fijo NO lo activa.
+// false : receptor simple (fototransistor / modulo FC-51 sin demodulador);
+//         el emisor queda encendido de forma continua.
+const bool IR_MODULADO = true;
+// La salida del receptor esta en LOW cuando recibe el haz (normal en KY-022/TSOP).
+const bool RECEPTOR_ACTIVO_EN_LOW = true;
+
+const unsigned long IR_PERIODO_MUESTREO_MS = 25;   // cada cuanto se mide el haz
+const int IR_MUESTRAS_DETECCION = 3;               // muestras cortadas seguidas para &quot;vehiculo&quot;
+const int IR_MUESTRAS_LIBERACION = 6;              // muestras libres seguidas para &quot;via libre&quot;
+const unsigned long IR_TIEMPO_FALLA_MS = 60000;    // haz cortado &gt; 60 s =&gt; posible desalineacion
+
+// ------------------------- Configuracion barrera / LDR -------------------------
+const int ANGULO_CERRADA = 0;
+const int ANGULO_ABIERTA = 90;
+const unsigned long CIERRE_TRAS_PASO_MS = 1500;    // espera tras pasar el auto
+const unsigned long TIMEOUT_SIN_PASO_MS = 15000;   // cierra si nadie pasa
+const int LDR_UMBRAL_FALLA = 20;                   // % minimo con la luz encendida
+
+// ------------------------- Configuracion vibracion (SW-200D) -------------------------
+const unsigned long VIB_VENTANA_MS = 300;          // ventana de conteo de cambios
+const unsigned long VIB_MIN_CAMBIOS = 4;           // cambios en la ventana para &quot;impacto&quot;
+const unsigned long VIB_IGNORAR_TRAS_MOVER_MS = 400; // el propio servo hace vibrar la pluma
+const unsigned long VENTANA_DESCENSO_MS = 1500;    // impacto tras cerrar =&gt; se aborta el descenso
+const unsigned long ALARMA_SONORA_MS = 5000;       // tiempo que suena la alarma
+
+// ------------------------- Configuracion pulsador -------------------------
+const unsigned long PULSADOR_ANTIRREBOTE_MS = 30;
+const unsigned long PULSADOR_CORTO_MAX_MS = 1000;  // pulsacion corta =&gt; apertura local
+const unsigned long PULSADOR_LARGO_MS = 3000;      // mantener 3 s =&gt; reset de alarma
+
+WiFiServer server(80);
+Servo servoBarrera;
+
+// ------------------------- Estado -------------------------
+enum EstadoPeaje { REPOSO, VEHICULO_DETECTADO, PASO_AUTORIZADO, ALERTA_CHOQUE };
+EstadoPeaje estado = REPOSO;
+
+enum ResultadoApertura { APERTURA_OK, BLOQUEO_ALARMA, BLOQUEO_MANTENIMIENTO };
+
+// IR
+bool vehiculoDetectado = false;
+int contadorCortado = 0;
+int contadorLibre = 0;
+unsigned long inicioCorte = 0;
+unsigned long ultimoMuestreoIR = 0;
+
+// Barrera
+int anguloBarrera = ANGULO_CERRADA;
+bool barreraAbierta = false;
+bool autoPasoDuranteApertura = false;
+bool autoEntroDuranteApertura = false;
+unsigned long tiempoApertura = 0;
+unsigned long tiempoCierre = 0;
+unsigned long tiempoLiberacion = 0;
+unsigned long ultimoMovimiento = 0;
+
+// Vibracion / alarma
+volatile unsigned long cambiosVibracion = 0;
+unsigned long inicioVentanaVib = 0;
+bool alarmaImpacto = false;
+unsigned long inicioAlarma = 0;
+
+// Pulsador / mantenimiento
+int lecturaPulsador = HIGH;
+int pulsadorEstable = HIGH;
+unsigned long cambioPulsador = 0;
+unsigned long inicioPresion = 0;
+bool pulsacionLargaHecha = false;
+bool mantenimiento = false;
+
+// Otros
+bool luzEncendida = true;
+unsigned long contadorVehiculos = 0;
+unsigned long aperturasLocales = 0;
+unsigned long buzzerHasta = 0;
+
+// =====================================================================
+//                              SENSOR IR
+// =====================================================================
+
+// Lee el receptor y devuelve true si el haz del emisor llega al receptor.
+bool hazRecibido() {
+  if (!IR_MODULADO) {
+    int v = digitalRead(pinIRReceptor);
+    return RECEPTOR_ACTIVO_EN_LOW ? (v == LOW) : (v == HIGH);
+  }
+
+  // Rafaga de ~24 ciclos a 38 kHz (periodo 26 us). Se muestrea el receptor
+  // a mitad de la rafaga, cuando el demodulador ya activo su salida.
+  // (No se deshabilitan interrupciones: el modulo WiFi del R4 usa UART.)
+  bool recibido = false;
+  for (int i = 0; i &lt; 24; i++) {
+    digitalWrite(pinIREmisor, HIGH);
+    delayMicroseconds(12);
+    digitalWrite(pinIREmisor, LOW);
+    delayMicroseconds(12);
+    if (i == 18) {
+      int v = digitalRead(pinIRReceptor);
+      recibido = RECEPTOR_ACTIVO_EN_LOW ? (v == LOW) : (v == HIGH);
+    }
+  }
+  digitalWrite(pinIREmisor, LOW);
+  return recibido;
+}
+
+void onVehiculoLlega();
+void onVehiculoSale();
+
+void actualizarSensorIR() {
+  if (millis() - ultimoMuestreoIR &lt; IR_PERIODO_MUESTREO_MS) return;
+  ultimoMuestreoIR = millis();
+
+  bool haz = hazRecibido();
+  if (!haz) {
+    contadorLibre = 0;
+    if (contadorCortado &lt; IR_MUESTRAS_DETECCION) contadorCortado++;
+    if (!vehiculoDetectado &amp;&amp; contadorCortado &gt;= IR_MUESTRAS_DETECCION) {
+      vehiculoDetectado = true;
+      inicioCorte = millis();
+      onVehiculoLlega();
+    }
+  } else {
+    contadorCortado = 0;
+    if (contadorLibre &lt; IR_MUESTRAS_LIBERACION) contadorLibre++;
+    if (vehiculoDetectado &amp;&amp; contadorLibre &gt;= IR_MUESTRAS_LIBERACION) {
+      vehiculoDetectado = false;
+      onVehiculoSale();
+    }
+  }
+}
+
+bool fallaIR() {
+  return vehiculoDetectado &amp;&amp; (millis() - inicioCorte &gt; IR_TIEMPO_FALLA_MS);
+}
+
+// =====================================================================
+//                       LOGICA DE PEAJE (no bloqueante)
+// =====================================================================
+
+void beep(unsigned long ms) {
+  digitalWrite(pinBuzzer, HIGH);
+  buzzerHasta = millis() + ms;
+}
+
+void moverBarrera(int angulo) {
+  if (angulo != anguloBarrera) ultimoMovimiento = millis();
+  anguloBarrera = angulo;
+  servoBarrera.write(angulo);
+}
+
+void onVehiculoLlega() {
+  Serial.println(&quot;IR: vehiculo detectado&quot;);
+  if (barreraAbierta) {
+    autoEntroDuranteApertura = true;
+  } else if (!alarmaImpacto) {
+    estado = VEHICULO_DETECTADO;
+    beep(80);
+  }
+}
+
+void onVehiculoSale() {
+  Serial.println(&quot;IR: via libre&quot;);
+  if (barreraAbierta &amp;&amp; autoEntroDuranteApertura) {
+    autoPasoDuranteApertura = true;
+    tiempoLiberacion = millis();
+    contadorVehiculos++;
+  } else if (!barreraAbierta &amp;&amp; !alarmaImpacto) {
+    estado = REPOSO;
+  }
+}
+
+ResultadoApertura abrirBarrera() {
+  if (alarmaImpacto) return BLOQUEO_ALARMA;
+  if (mantenimiento) return BLOQUEO_MANTENIMIENTO;
+  moverBarrera(ANGULO_ABIERTA);
+  barreraAbierta = true;
+  autoEntroDuranteApertura = vehiculoDetectado;
+  autoPasoDuranteApertura = false;
+  tiempoApertura = millis();
+  estado = PASO_AUTORIZADO;
+  beep(150);
+  Serial.println(&quot;Barrera ABIERTA&quot;);
+  return APERTURA_OK;
+}
+
+bool cerrarBarrera() {
+  if (vehiculoDetectado || alarmaImpacto) return false;  // seguridad
+  moverBarrera(ANGULO_CERRADA);
+  barreraAbierta = false;
+  autoEntroDuranteApertura = false;
+  autoPasoDuranteApertura = false;
+  tiempoCierre = millis();
+  estado = vehiculoDetectado ? VEHICULO_DETECTADO : REPOSO;
+  Serial.println(&quot;Barrera CERRADA&quot;);
+  return true;
+}
+
+void actualizarBarrera() {
+  if (!barreraAbierta || alarmaImpacto) return;
+  unsigned long ahora = millis();
+  if (autoPasoDuranteApertura &amp;&amp; !vehiculoDetectado &amp;&amp;
+      ahora - tiempoLiberacion &gt;= CIERRE_TRAS_PASO_MS) {
+    cerrarBarrera();
+  } else if (!autoEntroDuranteApertura &amp;&amp; !vehiculoDetectado &amp;&amp;
+             ahora - tiempoApertura &gt;= TIMEOUT_SIN_PASO_MS) {
+    cerrarBarrera();
+  }
+}
+
+// ------------------------- Alarma de impacto -------------------------
+
+void isrVibracion() {
+  cambiosVibracion++;
+}
+
+void activarAlarma() {
+  if (alarmaImpacto) return;
+  alarmaImpacto = true;
+  inicioAlarma = millis();
+  estado = ALERTA_CHOQUE;
+  // Si la pluma estaba bajando (o abierta), se revierte hacia arriba para no
+  // seguir golpeando; si llevaba rato cerrada, se mantiene cerrada.
+  if (barreraAbierta || millis() - tiempoCierre &lt; VENTANA_DESCENSO_MS) {
+    moverBarrera(ANGULO_ABIERTA);
+    barreraAbierta = true;
+  }
+  Serial.println(&quot;ALARMA: impacto en la barrera&quot;);
+}
+
+void resetAlarma() {
+  if (!alarmaImpacto) return;
+  alarmaImpacto = false;
+  digitalWrite(pinBuzzer, LOW);
+  Serial.println(&quot;Alarma reiniciada&quot;);
+  if (barreraAbierta) {
+    // Vuelve al ciclo normal: se cierra cuando la via quede libre.
+    autoEntroDuranteApertura = vehiculoDetectado;
+    autoPasoDuranteApertura = false;
+    tiempoApertura = millis();
+    estado = PASO_AUTORIZADO;
+  } else {
+    estado = vehiculoDetectado ? VEHICULO_DETECTADO : REPOSO;
+  }
+}
+
+void actualizarVibracion() {
+  if (millis() - inicioVentanaVib &lt; VIB_VENTANA_MS) return;
+  inicioVentanaVib = millis();
+  unsigned long cambios = cambiosVibracion;
+  cambiosVibracion = 0;
+  if (millis() - ultimoMovimiento &lt; VIB_IGNORAR_TRAS_MOVER_MS) return;
+  if (cambios &gt;= VIB_MIN_CAMBIOS) activarAlarma();
+}
+
+// ------------------------- Pulsador y mantenimiento -------------------------
+
+void actualizarPulsador() {
+  int lectura = digitalRead(pinPulsador);
+  if (lectura != lecturaPulsador) {
+    lecturaPulsador = lectura;
+    cambioPulsador = millis();
+  }
+  if (millis() - cambioPulsador &gt; PULSADOR_ANTIRREBOTE_MS &amp;&amp; lectura != pulsadorEstable) {
+    pulsadorEstable = lectura;
+    if (pulsadorEstable == LOW) {
+      inicioPresion = millis();
+      pulsacionLargaHecha = false;
+    } else if (!pulsacionLargaHecha &amp;&amp; millis() - inicioPresion &lt; PULSADOR_CORTO_MAX_MS) {
+      if (abrirBarrera() == APERTURA_OK) {
+        aperturasLocales++;
+        Serial.println(&quot;Apertura local desde la caseta&quot;);
+      } else {
+        beep(400);  // apertura rechazada (alarma o mantenimiento)
+      }
+    }
+  }
+  if (pulsadorEstable == LOW &amp;&amp; !pulsacionLargaHecha &amp;&amp;
+      millis() - inicioPresion &gt;= PULSADOR_LARGO_MS) {
+    pulsacionLargaHecha = true;
+    resetAlarma();
+  }
+}
+
+void actualizarMantenimiento() {
+  bool m = (digitalRead(pinMantenimiento) == LOW);
+  if (m != mantenimiento) {
+    mantenimiento = m;
+    Serial.println(m ? &quot;Modo mantenimiento ACTIVADO&quot; : &quot;Modo mantenimiento desactivado&quot;);
+  }
+}
+
+// ------------------------- Semaforo, buzzer, luz -------------------------
+
+const char* semaforoTexto() {
+  if (alarmaImpacto) return &quot;RED_BLINK&quot;;
+  if (mantenimiento &amp;&amp; !barreraAbierta) return &quot;YELLOW_BLINK&quot;;
+  if (barreraAbierta) return &quot;GREEN&quot;;
+  if (vehiculoDetectado) return &quot;YELLOW&quot;;
+  return &quot;RED&quot;;
+}
+
+void actualizarSemaforo() {
+  bool parpadeo = (millis() / 400) % 2;
+  bool r = false, a = false, v = false;
+  if (alarmaImpacto) r = parpadeo;
+  else if (mantenimiento &amp;&amp; !barreraAbierta) a = parpadeo;
+  else if (barreraAbierta) v = true;
+  else if (vehiculoDetectado) a = true;
+  else r = true;
+  digitalWrite(pinLedRojo, r ? HIGH : LOW);
+  digitalWrite(pinLedAmarillo, a ? HIGH : LOW);
+  digitalWrite(pinLedVerde, v ? HIGH : LOW);
+}
+
+void actualizarBuzzer() {
+  if (alarmaImpacto &amp;&amp; millis() - inicioAlarma &lt; ALARMA_SONORA_MS) {
+    digitalWrite(pinBuzzer, ((millis() / 200) % 2) ? HIGH : LOW);
+    return;
+  }
+  if (buzzerHasta != 0 &amp;&amp; (long)(millis() - buzzerHasta) &gt;= 0) {
+    buzzerHasta = 0;
+  }
+  digitalWrite(pinBuzzer, buzzerHasta != 0 ? HIGH : LOW);
+}
+
+void setLuz(bool on) {
+  luzEncendida = on;
+  digitalWrite(pinLuz, on ? HIGH : LOW);
+}
+
+int leerLdrPorcentaje() {
+  return constrain(map(analogRead(pinLDR), 0, 1023, 0, 100), 0, 100);
+}
+
+const char* estadoTexto() {
+  switch (estado) {
+    case VEHICULO_DETECTADO: return &quot;VEHICULO_DETECTADO&quot;;
+    case PASO_AUTORIZADO:    return &quot;PASO_AUTORIZADO&quot;;
+    case ALERTA_CHOQUE:      return &quot;ALERTA_CHOQUE&quot;;
+    default:                 return &quot;REPOSO&quot;;
+  }
+}
+
+// =====================================================================
+//                              SERVIDOR HTTP
+// =====================================================================
+
+void enviarJson(WiFiClient&amp; client, int codigo, const String&amp; json) {
+  client.print(&quot;HTTP/1.1 &quot;);
+  client.print(codigo);
+  client.println(codigo == 200 ? &quot; OK&quot; : (codigo == 409 ? &quot; Conflict&quot; : &quot; Not Found&quot;));
+  client.println(&quot;Content-Type: application/json&quot;);
+  client.println(&quot;Access-Control-Allow-Origin: *&quot;);
+  client.print(&quot;Content-Length: &quot;);
+  client.println(json.length());
+  client.println(&quot;Connection: close&quot;);
+  client.println();
+  client.print(json);
+}
+
+String telemetriaJson() {
+  int ldr = leerLdrPorcentaje();
+  String j = &quot;{&quot;;
+  j += &quot;\&quot;ir_detected\&quot;:&quot;;   j += vehiculoDetectado ? &quot;true&quot; : &quot;false&quot;;
+  j += &quot;,\&quot;ir_fault\&quot;:&quot;;     j += fallaIR() ? &quot;true&quot; : &quot;false&quot;;
+  j += &quot;,\&quot;ldr_percent\&quot;:&quot;;  j += ldr;
+  j += &quot;,\&quot;ldr_fault\&quot;:&quot;;    j += (luzEncendida &amp;&amp; ldr &lt; LDR_UMBRAL_FALLA) ? &quot;true&quot; : &quot;false&quot;;
+  j += &quot;,\&quot;barrier_deg\&quot;:&quot;;  j += anguloBarrera;
+  j += &quot;,\&quot;light_on\&quot;:&quot;;     j += luzEncendida ? &quot;true&quot; : &quot;false&quot;;
+  j += &quot;,\&quot;impact\&quot;:&quot;;       j += alarmaImpacto ? &quot;true&quot; : &quot;false&quot;;
+  j += &quot;,\&quot;maintenance\&quot;:&quot;;  j += mantenimiento ? &quot;true&quot; : &quot;false&quot;;
+  j += &quot;,\&quot;semaphore\&quot;:\&quot;&quot;;  j += semaforoTexto(); j += &quot;\&quot;&quot;;
+  j += &quot;,\&quot;vehicles\&quot;:&quot;;     j += contadorVehiculos;
+  j += &quot;,\&quot;manual_opens\&quot;:&quot;; j += aperturasLocales;
+  j += &quot;,\&quot;state\&quot;:\&quot;&quot;;      j += estadoTexto(); j += &quot;\&quot;&quot;;
+  j += &quot;,\&quot;uptime_ms\&quot;:&quot;;    j += millis();
+  j += &quot;}&quot;;
+  return j;
+}
+
+void atenderCliente(WiFiClient&amp; client) {
+  // Leer cabeceras con timeout (evita bloquear el loop con clientes lentos)
+  String request = &quot;&quot;;
+  unsigned long inicio = millis();
+  while (client.connected() &amp;&amp; millis() - inicio &lt; 1000) {
+    if (client.available()) {
+      char c = client.read();
+      if (request.length() &lt; 512) request += c;
+      if (request.endsWith(&quot;\r\n\r\n&quot;)) break;
+    } else {
+      actualizarSensorIR();   // seguir midiendo mientras llega la peticion
+    }
+  }
+
+  int fin = request.indexOf(&quot;\r\n&quot;);
+  String linea = fin &gt; 0 ? request.substring(0, fin) : request;
+
+  if (linea.startsWith(&quot;GET /api/telemetry&quot;)) {
+    enviarJson(client, 200, telemetriaJson());
+  } else if (linea.startsWith(&quot;POST /api/barrier/open&quot;)) {
+    ResultadoApertura r = abrirBarrera();
+    if (r == APERTURA_OK) {
+      enviarJson(client, 200, &quot;{\&quot;status\&quot;:\&quot;OPENED\&quot;,\&quot;barrier_deg\&quot;:&quot; + String(anguloBarrera) + &quot;}&quot;);
+    } else if (r == BLOQUEO_ALARMA) {
+      enviarJson(client, 409, &quot;{\&quot;status\&quot;:\&quot;BLOCKED\&quot;,\&quot;reason\&quot;:\&quot;impact_alarm\&quot;}&quot;);
+    } else {
+      enviarJson(client, 409, &quot;{\&quot;status\&quot;:\&quot;BLOCKED\&quot;,\&quot;reason\&quot;:\&quot;maintenance\&quot;}&quot;);
+    }
+  } else if (linea.startsWith(&quot;POST /api/barrier/close&quot;)) {
+    if (cerrarBarrera()) {
+      enviarJson(client, 200, &quot;{\&quot;status\&quot;:\&quot;CLOSED\&quot;,\&quot;barrier_deg\&quot;:0}&quot;);
+    } else if (alarmaImpacto) {
+      enviarJson(client, 409, &quot;{\&quot;status\&quot;:\&quot;BLOCKED\&quot;,\&quot;reason\&quot;:\&quot;impact_alarm\&quot;}&quot;);
+    } else {
+      enviarJson(client, 409, &quot;{\&quot;status\&quot;:\&quot;BLOCKED\&quot;,\&quot;reason\&quot;:\&quot;vehicle_in_lane\&quot;}&quot;);
+    }
+  } else if (linea.startsWith(&quot;POST /api/lights/on&quot;)) {
+    setLuz(true);
+    enviarJson(client, 200, &quot;{\&quot;light_on\&quot;:true}&quot;);
+  } else if (linea.startsWith(&quot;POST /api/lights/off&quot;)) {
+    setLuz(false);
+    enviarJson(client, 200, &quot;{\&quot;light_on\&quot;:false}&quot;);
+  } else if (linea.startsWith(&quot;POST /api/lights/toggle&quot;)) {
+    setLuz(!luzEncendida);
+    enviarJson(client, 200, String(&quot;{\&quot;light_on\&quot;:&quot;) + (luzEncendida ? &quot;true&quot; : &quot;false&quot;) + &quot;}&quot;);
+  } else if (linea.startsWith(&quot;POST /api/alarm/reset&quot;)) {
+    resetAlarma();
+    enviarJson(client, 200, &quot;{\&quot;impact\&quot;:false}&quot;);
+  } else if (linea.startsWith(&quot;POST /api/alarm/test&quot;)) {
+    activarAlarma();
+    enviarJson(client, 200, &quot;{\&quot;impact\&quot;:true}&quot;);
+  } else {
+    enviarJson(client, 404, &quot;{\&quot;error\&quot;:\&quot;not_found\&quot;}&quot;);
+  }
+
+  delay(5);
+  client.stop();
+}
+
+// =====================================================================
+//                              SETUP / LOOP
+// =====================================================================
+
+void conectarWiFi() {
+  Serial.print(&quot;Conectando a Wi-Fi...&quot;);
+  while (WiFi.begin(ssid, pass) != WL_CONNECTED) {
+    delay(1000);
+    Serial.print(&quot;.&quot;);
+  }
+  Serial.println(&quot;\nConectado con exito.&quot;);
+  Serial.print(&quot;IP del Arduino: &quot;);
+  Serial.println(WiFi.localIP()); // Esta IP se ingresa en la App Android
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(pinLDR, INPUT);
+  pinMode(pinIRReceptor, INPUT_PULLUP);
+  pinMode(pinIREmisor, OUTPUT);
+  pinMode(pinVibracion, INPUT_PULLUP);
+  pinMode(pinPulsador, INPUT_PULLUP);
+  pinMode(pinMantenimiento, INPUT_PULLUP);
+  pinMode(pinLuz, OUTPUT);
+  pinMode(pinBuzzer, OUTPUT);
+  pinMode(pinLedRojo, OUTPUT);
+  pinMode(pinLedAmarillo, OUTPUT);
+  pinMode(pinLedVerde, OUTPUT);
+
+  digitalWrite(pinIREmisor, IR_MODULADO ? LOW : HIGH);  // modo continuo: emisor siempre encendido
+  digitalWrite(pinBuzzer, LOW);
+  setLuz(true);
+
+  servoBarrera.attach(pinServo);
+  moverBarrera(ANGULO_CERRADA);
+
+  attachInterrupt(digitalPinToInterrupt(pinVibracion), isrVibracion, CHANGE);
+
+  // Prueba del semaforo: rojo, amarillo, verde
+  digitalWrite(pinLedRojo, HIGH);     delay(300); digitalWrite(pinLedRojo, LOW);
+  digitalWrite(pinLedAmarillo, HIGH); delay(300); digitalWrite(pinLedAmarillo, LOW);
+  digitalWrite(pinLedVerde, HIGH);    delay(300); digitalWrite(pinLedVerde, LOW);
+
+  // Autodiagnostico de la barrera IR
+  int recibidas = 0;
+  for (int i = 0; i &lt; 10; i++) { if (hazRecibido()) recibidas++; delay(10); }
+  Serial.print(&quot;Autotest IR: haz recibido en &quot;);
+  Serial.print(recibidas);
+  Serial.println(&quot;/10 muestras&quot;);
+  if (recibidas &lt; 5) {
+    Serial.println(&quot;AVISO: el receptor no ve el emisor. Revisa alineacion, cableado o IR_MODULADO.&quot;);
+  }
+
+  conectarWiFi();
+  server.begin();
+  cambiosVibracion = 0;  // descartar el ruido del arranque
+}
+
+void loop() {
+  actualizarSensorIR();
+  actualizarVibracion();
+  actualizarPulsador();
+  actualizarMantenimiento();
+  actualizarBarrera();
+  actualizarSemaforo();
+  actualizarBuzzer();
+
+  if (WiFi.status() != WL_CONNECTED) {
+    conectarWiFi();
+    server.begin();
+  }
+
+  WiFiClient client = server.available();
+  if (client) {
+    atenderCliente(client);
+  }
+}
+</pre></div>
+  <p class="hint">Es el archivo sketch_dec1b/sketch_dec1b.ino del proyecto. La app no necesita cambios: solo la IP.</p>
+</div></section>
+
+<script>
+{
+const svg = document.getElementById('pcb');
+const X = c => 404 + (c - 1) * 19;
+const ROW = {j:412,i:426,h:440,g:454,f:468,e:498,d:512,c:526,b:540,a:554};
+const PX = {GND:128,13:145,12:162,11:179,10:196,9:213,8:230,7:247,6:264,5:281,4:298,3:315,2:332};
+const LANES = ['12','11','10','9','8','7','6','5','4','3','2'];
+const sig = (p, dx, ty) => { const px = PX[p], ly = 244 + LANES.indexOf(p) * 8; return [[px,345],[px,ly],[dx,ly],[dx,ty]]; };
+const BK = '#22272b', RD = '#d8322a';
+const C = [
+  {id:'d2', pin:'D2', part:'Sensor de inclinación (SW-200D)', how:'Una pata a D2, la otra al riel −', r:'—', col:'#a0522d', w:[[sig('2',618,230)],[[[632,230],[632,374]],BK]]},
+  {id:'d3', pin:'D3', part:'Emisor IR: LED infrarrojo 940 nm (o KY-005)', how:'D3 → resistencia → ánodo; cátodo al riel −. Enfrentado al receptor', r:'220 Ω', col:'#8e5cd9', w:[[sig('3',X(5),ROW.d)],[[[X(1),ROW.b],[X(1),592]],BK]]},
+  {id:'d4', pin:'D4', part:'Receptor IR KY-022 (TSOP1838)', how:'S a D4, pin central al riel +, − al riel −. Enfrentado al emisor', r:'—', col:'#00a3c4', w:[[sig('4',880,230)],[[[895,230],[895,390]],RD],[[[910,230],[910,374]],BK]]},
+  {id:'d5', pin:'D5', part:'Piezo (buzzer)', how:'+ a D5, − al riel −', r:'—', col:'#d94fa0', w:[[sig('5',520,230)],[[[550,230],[550,374]],BK]]},
+  {id:'d6', pin:'D6', part:'LED blanco (luz de caseta)', how:'D6 → resistencia → ánodo; cátodo al riel −', r:'220 Ω', col:'#6b7c8a', w:[[sig('6',X(11),ROW.d)],[[[X(7),ROW.b],[X(7),592]],BK]]},
+  {id:'d7', pin:'D7', part:'Pulsador', how:'Una pata a D7, la otra al riel −', r:'—', col:'#2e6be6', w:[[sig('7',700,230)],[[[720,230],[720,374]],BK]]},
+  {id:'d8', pin:'D8', part:'Interruptor deslizante «Mantenimiento»', how:'Pata central a D8, pata izquierda al riel −', r:'—', col:'#14a37f', w:[[sig('8',810,230)],[[[795,230],[795,374]],BK]]},
+  {id:'d9', pin:'D9', part:'Micro servo', how:'Señal (naranja) a D9, rojo al riel +, café al riel −', r:'—', col:'#f08a24', w:[[sig('9',444,230)],[[[420,230],[420,374]],BK],[[[432,230],[432,390]],RD]]},
+  {id:'d10', pin:'D10', part:'LED rojo (semáforo)', how:'D10 → resistencia → ánodo; cátodo al riel −', r:'220 Ω', col:'#e23b2e', w:[[sig('10',X(17),ROW.d)],[[[X(13),ROW.b],[X(13),592]],BK]]},
+  {id:'d11', pin:'D11', part:'LED amarillo (semáforo)', how:'D11 → resistencia → ánodo; cátodo al riel −', r:'220 Ω', col:'#d9a400', w:[[sig('11',X(23),ROW.d)],[[[X(19),ROW.b],[X(19),592]],BK]]},
+  {id:'d12', pin:'D12', part:'LED verde (semáforo)', how:'D12 → resistencia → ánodo; cátodo al riel −', r:'220 Ω', col:'#2fa84f', w:[[sig('12',X(29),ROW.d)],[[[X(25),ROW.b],[X(25),592]],BK]]},
+  {id:'a0', pin:'A0', part:'Fotorresistor (LDR)', how:'Una pata al riel +, la otra a A0; desde A0, resistencia al riel −', r:'10 kΩ', col:'#b07d2b', w:[[[[262,552],[262,588],[372,588],[372,ROW.f],[X(6),ROW.f]]],[[[X(3),ROW.j],[X(3),390]],RD],[[[X(10),ROW.j],[X(10),374]],BK]]},
+  {id:'pw', pin:'5V / GND', part:'Rieles de la placa', how:'5V al riel + superior, GND al − superior; rieles de arriba unidos a los de abajo', r:'—', col:RD, w:[[[[170,552],[170,572],[364,572],[364,390],[392,390]],RD],[[[187,552],[187,580],[356,580],[356,374],[392,374]],BK],[[[968,374],[968,592]],BK],[[[976,390],[976,608]],RD]]}
+];
+const pl = (pts, col) => `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+const res = (x1, x2, y, bands) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#8a8f93" stroke-width="2"/><rect x="${(x1+x2)/2-17}" y="${y-6}" width="34" height="12" rx="5" fill="#d9c49a"/>${bands.map((b,i)=>`<rect x="${(x1+x2)/2-11+i*7}" y="${y-6}" width="3.5" height="12" fill="${b}"/>`).join('')}<circle cx="${x1}" cy="${y}" r="2.5" fill="#8a8f93"/><circle cx="${x2}" cy="${y}" r="2.5" fill="#8a8f93"/>`;
+const led = (n, fill, label) => { const a = X(n), b = X(n+1), m = (a+b)/2; return `<line x1="${a}" y1="490" x2="${a}" y2="${ROW.e}" stroke="#8a8f93" stroke-width="2"/><line x1="${b}" y1="488" x2="${b}" y2="${ROW.e}" stroke="#8a8f93" stroke-width="2"/><rect x="${m-8}" y="476" width="16" height="14" fill="${fill}" stroke="#0003"/><circle cx="${m}" cy="476" r="8" fill="${fill}" stroke="#0003"/>${res(b, X(n+4), ROW.c, ['#c0392b','#c0392b','#7b4a2a'])}<text x="${(b+X(n+4))/2}" y="660" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">${label}</text>`; };
+let g = '';
+// breadboard
+g += `<rect x="380" y="360" width="600" height="272" rx="8" fill="#e4e6e3" stroke="#c9ccc8"/>`;
+g += `<rect x="384" y="476" width="592" height="14" fill="#d4d7d3"/>`;
+[[374,'#2b6cb0'],[390,RD],[592,'#2b6cb0'],[608,RD]].forEach(([y,c])=>{ g += `<line x1="392" y1="${y-8}" x2="962" y2="${y-8}" stroke="${c}" stroke-width="1" opacity=".5"/>`; for(let k=0;k<25;k++){ const x = 410 + k*22; g += `<rect x="${x-2.5}" y="${y-2.5}" width="5" height="5" fill="#9fa39f"/>`; } });
+Object.values(ROW).forEach(y=>{ for(let c=1;c<=30;c++) g += `<rect x="${X(c)-2.5}" y="${y-2.5}" width="5" height="5" fill="#a9ada9"/>`; });
+[1,5,10,15,20,25,30].forEach(c=>{ g += `<text x="${X(c)}" y="404" text-anchor="middle" font-size="9" fill="#6d726e">${c}</text>`; });
+g += `<text x="386" y="378" font-size="12" font-weight="700" fill="#2b6cb0">−</text><text x="386" y="394" font-size="12" font-weight="700" fill="${RD}">+</text><text x="386" y="596" font-size="12" font-weight="700" fill="#2b6cb0">−</text><text x="386" y="612" font-size="12" font-weight="700" fill="${RD}">+</text>`;
+// arduino
+g += `<rect x="12" y="380" width="44" height="56" rx="4" fill="#b8bcbf"/><rect x="30" y="330" width="320" height="230" rx="12" fill="#1f6fa8"/><rect x="110" y="338" width="230" height="14" fill="#1b1d1f"/><rect x="150" y="538" width="80" height="14" fill="#1b1d1f"/><rect x="246" y="538" width="96" height="14" fill="#1b1d1f"/>`;
+Object.entries(PX).forEach(([p,x])=>{ g += `<rect x="${x-3}" y="342" width="6" height="6" fill="#c9a44c"/><text x="${x}" y="368" text-anchor="middle" font-size="${p==='GND'?8:10}" fill="#fff">${p}</text>`; });
+[[170,'5V'],[187,'GND'],[204,'GND'],[262,'A0'],[279,'A1'],[296,'A2']].forEach(([x,t])=>{ g += `<rect x="${x-3}" y="542" width="6" height="6" fill="#c9a44c"/><text x="${x}" y="530" text-anchor="middle" font-size="${t==='GND'?8:10}" fill="#fff">${t}</text>`; });
+g += `<rect x="150" y="430" width="150" height="40" rx="3" fill="#1b1d1f"/><text x="88" y="470" font-family="Inter Tight" font-size="26" font-weight="700" fill="#fff">UNO</text><text x="190" y="416" text-anchor="middle" font-size="14" font-weight="600" fill="#cfe3f2">Arduino UNO R4 WiFi</text>`;
+// LDR + 10k
+g += res(X(6), X(10), ROW.i, ['#7b4a2a','#1b1d1f','#e67e22']);
+g += `<line x1="${X(3)}" y1="${ROW.g}" x2="${X(3)+10}" y2="444" stroke="#8a8f93" stroke-width="2"/><line x1="${X(6)}" y1="${ROW.g}" x2="${X(6)-10}" y2="444" stroke="#8a8f93" stroke-width="2"/><ellipse cx="${(X(3)+X(6))/2}" cy="442" rx="20" ry="11" fill="#d39b52" stroke="#0003"/><path d="M${X(3)+16} 442 q4 -6 8 0 t8 0 t8 0" fill="none" stroke="#7a4e1d" stroke-width="1.5"/>`;
+g += `<text x="${(X(3)+X(10))/2}" y="398" text-anchor="middle" font-size="12.5" font-weight="600" fill="#3c403d">LDR + 10 kΩ · A0</text>`;
+// LEDs
+g += led(1,'#4b3f6b','LED IR · D3') + led(7,'#f4f4f0','Luz · D6') + led(13,'#e23b2e','Rojo · D10') + led(19,'#f2c418','Amarillo · D11') + led(25,'#2fa84f','Verde · D12');
+// parts above the board
+const legs = xs => xs.map(([x,y])=>`<line x1="${x}" y1="${y}" x2="${x}" y2="230" stroke="#8a8f93" stroke-width="2"/>`).join('');
+const lab = (x, a, b) => `<text x="${x}" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${a}</text><text x="${x}" y="56" text-anchor="middle" font-size="12" fill="var(--muted)">${b}</text>`;
+g += `<rect x="398" y="74" width="58" height="116" rx="6" fill="#2f78c4"/><rect x="392" y="96" width="70" height="10" rx="3" fill="#2f78c4"/><circle cx="427" cy="101" r="11" fill="#f2f2f2"/><rect x="421" y="70" width="12" height="62" rx="6" fill="#f2f2f2"/>` + `<line x1="420" y1="190" x2="420" y2="230" stroke="#7a4a2a" stroke-width="3"/><line x1="432" y1="190" x2="432" y2="230" stroke="${RD}" stroke-width="3"/><line x1="444" y1="190" x2="444" y2="230" stroke="#f08a24" stroke-width="3"/>` + lab(427,'Micro servo','D9');
+g += `<circle cx="535" cy="148" r="36" fill="#26292b"/><circle cx="535" cy="148" r="9" fill="#c9b27c"/>` + legs([[520,182],[550,182]]) + `<text x="510" y="200" font-size="12" font-weight="700" fill="var(--ink)">+</text>` + lab(535,'Piezo','D5');
+g += `<rect x="608" y="130" width="34" height="56" rx="7" fill="#3b3f42"/><circle cx="625" cy="150" r="7" fill="#7d8387"/>` + legs([[618,186],[632,186]]) + lab(625,'Inclinación','D2 · SW-200D');
+g += `<rect x="686" y="150" width="48" height="40" rx="4" fill="#2f3336"/><circle cx="710" cy="170" r="11" fill="#5b6064"/>` + legs([[700,190],[720,190]]) + lab(710,'Pulsador','D7');
+const slide = (x0, n, p) => `<rect x="${x0}" y="170" width="60" height="24" rx="3" fill="#2f3336"/><rect x="${x0+6}" y="174" width="18" height="16" rx="2" fill="#9aa0a4"/>` + legs([[x0+15,194],[x0+30,194],[x0+45,194]]) + lab(x0+30, n, p);
+g += slide(780,'Mantenimiento','D8');
+g += `<rect x="862" y="150" width="66" height="44" rx="4" fill="#1d1f21"/><rect x="880" y="112" width="30" height="40" rx="13" fill="#2b2d30"/><circle cx="895" cy="126" r="7" fill="#45484c"/><text x="880" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">S</text><text x="895" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">+</text><text x="910" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">−</text>` + legs([[880,194],[895,194],[910,194]]) + lab(895,'Receptor IR','D4 · KY-022');
+// wires (drawn last so they sit on top)
+C.forEach(c=>{ g += `<g class="w" data-id="${c.id}">` + c.w.map(([pts,col])=>pl(pts, col || c.col)).join('') + `</g>`; });
+svg.innerHTML = g;
+
+const tb = document.querySelector('#tbl tbody');
+tb.innerHTML = C.map(c=>`<tr data-id="${c.id}"><td data-l="Pin" class="pin"><span class="sw" style="background:${c.col}"></span>${c.pin}</td><td data-l="Componente">${c.part}</td><td data-l="Conexión">${c.how}</td><td data-l="Resistencia" style="white-space:nowrap">${c.r}</td></tr>`).join('');
+const focus = id => { svg.classList.toggle('focus', !!id); svg.querySelectorAll('.w').forEach(e=>e.classList.toggle('on', e.dataset.id===id)); tb.querySelectorAll('tr').forEach(e=>e.classList.toggle('on', e.dataset.id===id)); };
+let pinned = null;
+tb.querySelectorAll('tr').forEach(tr=>{ tr.addEventListener('mouseenter',()=>focus(tr.dataset.id)); tr.addEventListener('mouseleave',()=>focus(pinned)); tr.addEventListener('click',()=>{ pinned = pinned===tr.dataset.id ? null : tr.dataset.id; focus(pinned); }); });
+svg.querySelectorAll('.w').forEach(w=>{ w.addEventListener('mouseenter',()=>focus(w.dataset.id)); w.addEventListener('mouseleave',()=>focus(pinned)); w.addEventListener('click',()=>{ pinned = pinned===w.dataset.id ? null : w.dataset.id; focus(pinned); }); });
+
+const btn = document.getElementById('copy');
+btn.addEventListener('click', async ()=>{
+  const txt = document.getElementById('code').textContent;
+  try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copiado'; }
+  catch(e){ const r = document.createRange(); r.selectNodeContents(document.getElementById('code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = 'Seleccionado: Ctrl+C'; }
+  setTimeout(()=>btn.textContent='Copiar código', 2200);
+});
+}
+</script>

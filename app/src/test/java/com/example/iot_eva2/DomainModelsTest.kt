@@ -5,9 +5,9 @@ import com.example.iot_eva2.domain.model.ComandoApertura
 import com.example.iot_eva2.domain.model.EstadoBarrera
 import com.example.iot_eva2.domain.model.Operador
 import com.example.iot_eva2.domain.model.RegistroAuditoria
+import com.example.iot_eva2.domain.model.RegistroCruce
 import com.example.iot_eva2.domain.model.RolUsuario
 import com.example.iot_eva2.domain.model.Telemetria
-import com.example.iot_eva2.domain.model.TransaccionCobro
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -112,19 +112,20 @@ class DomainModelsTest {
     }
 
     @Test
-    fun testTransaccionCobroEmisionRecibo() {
-        val tx = TransaccionCobro(
-            transaccionId = "TX-403",
+    fun testRegistroCruceSinCobrosReales() {
+        val cruce = RegistroCruce(
+            cruceId = "CRUCE-403",
             timestamp = 1700000000000L,
-            monto = 1500.0,
+            metodoAutorizacion = "PULSADOR_TTP223",
+            vehiculoDetectadoIr = true,
             operadorId = "op-101",
             estado = "Completado"
         )
 
-        val recibo = tx.emitirRecibo()
-        assertTrue(recibo.contains("TX-403"))
-        assertTrue(recibo.contains("1500"))
-        assertTrue(recibo.contains("Completado"))
+        val comprobante = cruce.emitirComprobante()
+        assertTrue(comprobante.contains("CRUCE-403"))
+        assertTrue(comprobante.contains("PULSADOR_TTP223"))
+        assertTrue(comprobante.contains("Completado"))
     }
 
     @Test

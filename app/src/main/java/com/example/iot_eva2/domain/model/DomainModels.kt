@@ -57,22 +57,29 @@ data class Telemetria(
     val timestamp: Long = System.currentTimeMillis(),
     val vehiculosContados: Int = 0,
     val autoEnPista: Boolean = false,
+    val emisorHw489Activo: Boolean = true,
+    val receptorHw490HazRecibido: Boolean = !autoEnPista,
+    val vehiculoEnMedio: Boolean = emisorHw489Activo && !receptorHw490HazRecibido,
     val estadoBarrera: EstadoBarrera = EstadoBarrera.CERRADA_0_DEG,
     val impactoDetectado: Boolean = false,
-    val luxAmbiente: Float = 85f,
-    val ventiladorActivo: Boolean = false
+    val luxAmbiente: Float = 85f
 ) {
     fun isAlarmaActiva(): Boolean = impactoDetectado || estadoBarrera == EstadoBarrera.BLOQUEADA_COLISION
 }
 
-data class TransaccionCobro(
-    val transaccionId: String,
+/**
+ * Registro de cruce vehicular sin cobros monetarios reales.
+ */
+data class RegistroCruce(
+    val cruceId: String,
     val timestamp: Long,
-    val monto: Double,
+    val metodoAutorizacion: String,
+    val vehiculoDetectadoIr: Boolean,
     val operadorId: String,
     val estado: String
 ) {
-    fun emitirRecibo(): String = "Recibo: $transaccionId por $$monto ($estado)"
+    fun emitirComprobante(): String =
+        "Cruce: $cruceId | Método: $metodoAutorizacion | IR: $vehiculoDetectadoIr ($estado)"
 }
 
 data class RegistroAuditoria(
@@ -92,5 +99,6 @@ data class ComandoApertura(
     val nonce: String = UUID.randomUUID().toString(),
     val payloadSignature: String = ""
 ) {
-    fun esValido(): Boolean = autorId.isNotBlank() && (System.currentTimeMillis() - timestampUtc < 300000)
+    fun esValido(): Boolean =
+        autorId.isNotBlank() && kotlin.math.abs(System.currentTimeMillis() - timestampUtc) <= 5000L
 }

@@ -1,14 +1,14 @@
 package com.example.iot_eva2.data.repository
 
-import com.example.iot_eva2.data.firebase.FirebaseDatabase
-import com.example.iot_eva2.data.firebase.FirebaseFirestore
-import com.example.iot_eva2.data.firebase.MqttManager
-import com.example.iot_eva2.data.iot.MockIotManager
+import com.example.iot_eva2.data.supabase.MqttManager
+import com.example.iot_eva2.data.supabase.SupabaseAuditClient
+import com.example.iot_eva2.data.supabase.SupabaseDatabase
+import com.example.iot_eva2.data.iot.IotManager
 import com.example.iot_eva2.domain.model.ComandoApertura
 import com.example.iot_eva2.domain.model.EstadoBarrera
 import com.example.iot_eva2.domain.model.RegistroAuditoria
+import com.example.iot_eva2.domain.model.RegistroCruce
 import com.example.iot_eva2.domain.model.Telemetria
-import com.example.iot_eva2.domain.model.TransaccionCobro
 import com.example.iot_eva2.domain.repository.IPeajeRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -16,9 +16,9 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 class PeajeRepositoryImpl(
-    private val iotManager: MockIotManager,
-    private val firestoreDb: FirebaseFirestore = FirebaseFirestore.getInstance(),
-    private val realtimeDb: FirebaseDatabase = FirebaseDatabase.getInstance(),
+    private val iotManager: IotManager,
+    private val auditClient: SupabaseAuditClient = SupabaseAuditClient.getInstance(),
+    private val realtimeDb: SupabaseDatabase = SupabaseDatabase.getInstance(),
     private val mqttManager: MqttManager = MqttManager()
 ) : IPeajeRepository {
 
@@ -38,14 +38,16 @@ class PeajeRepositoryImpl(
 
             val telemetria = Telemetria(
                 timestamp = System.currentTimeMillis(),
-                vehiculosContados = 403,
+                vehiculosContados = state.vehicleCount,
                 autoEnPista = state.irDetected,
+                emisorHw489Activo = !state.irFault,
+                receptorHw490HazRecibido = !state.irDetected,
+                vehiculoEnMedio = state.irDetected,
                 estadoBarrera = estadoBarrera,
                 impactoDetectado = state.hasBarrierImpact,
-                luxAmbiente = state.ldrPercent.toFloat(),
-                ventiladorActivo = state.lightsOn
+                luxAmbiente = state.ldrPercent.toFloat()
             )
-            // Sincronizar en Firebase Realtime Database
+            // Sincronizar en Supabase Realtime / Edge Function
             realtimeDb.getReference("caseta/telemetria").setValue(telemetria)
             telemetria
         }
@@ -56,29 +58,40 @@ class PeajeRepositoryImpl(
             emit(Result.failure(IllegalArgumentException("Comando de apertura inválido o expirado")))
             return@flow
         }
+        val resultado = iotManager.openBarrier()
+        if (resultado.isFailure) {
+            emit(Result.failure(resultado.exceptionOrNull() ?: Exception("Arduino no respondió")))
+            return@flow
+        }
         mqttManager.publishMessage("peaje/comando", "OPEN:${cmd.comandoId}")
-        iotManager.triggerEmergencyBarrierOpen()
+        realtimeDb.dispatchBarrierCommand(
+            casetaId = "caseta-valdivia-01",
+            commandId = cmd.comandoId.toString(),
+            tipo = "OPEN_BARRIER",
+            nonce = cmd.nonce,
+            timestampUtc = cmd.timestampUtc
+        )
 
-        // Registro de auditoría en Cloud Firestore
+        // Registro de auditoría en Supabase (audit_logs)
         val auditLog = RegistroAuditoria(
             logId = UUID.randomUUID().toString(),
             timestamp = System.currentTimeMillis(),
             usuarioId = cmd.autorId,
-            accion = "APERTURA_EMERGENCIA",
-            endpoint = "/api/v1/barrier/open",
-            ipOrigen = "192.168.4.1",
+            accion = "APERTURA_BARRERA_IR",
+            endpoint = "/functions/v1/dispatch-barrier-command",
+            ipOrigen = iotManager.systemState.value.arduinoIp.ifBlank { "192.168.4.1" },
             payloadHash = cmd.nonce
         )
-        firestoreDb.collection("auditoria").add(auditLog)
+        auditClient.table("audit_logs").insert(auditLog)
         emit(Result.success(true))
     }
 
-    override fun registrarCobro(transaccion: TransaccionCobro): Flow<Result<Boolean>> = flow {
-        mqttManager.publishMessage("peaje/cobro", transaccion.emitirRecibo())
+    override fun registrarCruce(cruce: RegistroCruce): Flow<Result<Boolean>> = flow {
+        mqttManager.publishMessage("peaje/cruce", cruce.emitirComprobante())
         emit(Result.success(true))
     }
 
     override fun obtenerBitacoraAuditoria(): Flow<List<RegistroAuditoria>> = flow {
-        emit(firestoreDb.collection("auditoria").get())
+        emit(auditClient.table("audit_logs").selectAll())
     }
 }

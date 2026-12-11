@@ -1,9 +1,10 @@
 package com.example.iot_eva2
 
-import com.example.iot_eva2.embedded.ActiveBuzzer
-import com.example.iot_eva2.embedded.CabinFan
 import com.example.iot_eva2.embedded.Esp32NetworkBridge
 import com.example.iot_eva2.embedded.FsmState
+import com.example.iot_eva2.embedded.HW489Emitter
+import com.example.iot_eva2.embedded.HW490Receiver
+import com.example.iot_eva2.embedded.IRBarrierPair
 import com.example.iot_eva2.embedded.KeyesTrafficLight
 import com.example.iot_eva2.embedded.Lcd16x2I2C
 import com.example.iot_eva2.embedded.LdrSensor
@@ -11,7 +12,6 @@ import com.example.iot_eva2.embedded.MatrixLed12x8
 import com.example.iot_eva2.embedded.PeajeController
 import com.example.iot_eva2.embedded.SG90ServoBarrier
 import com.example.iot_eva2.embedded.SW420VibrationSensor
-import com.example.iot_eva2.embedded.TCRT5000Sensor
 import com.example.iot_eva2.embedded.TTP223TouchSensor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,9 +85,17 @@ class FirmwareAndFsmTest {
 
     @Test
     fun testSensorsReading() {
-        val irSensor = TCRT5000Sensor(pin = 2)
-        assertEquals(2, irSensor.pin)
-        assertTrue(irSensor.leer() as Boolean)
+        val emitter = HW489Emitter(pin = 2)
+        val receiver = HW490Receiver(pin = 3)
+        val irPair = IRBarrierPair(emitter, receiver)
+        assertEquals(2, emitter.pin)
+        assertEquals(3, receiver.pin)
+        assertTrue(emitter.leer())
+        assertFalse(receiver.leer())
+        assertTrue("Vehículo al medio interrumpe el haz HW-489/HW-490", irPair.vehiculoEnMedio())
+
+        receiver.calibrar() // Haz libre
+        assertFalse("Sin vehículo al medio cuando HW-490 recibe el haz", irPair.vehiculoEnMedio())
 
         val touchSensor = TTP223TouchSensor(pin = 4)
         assertEquals(4, touchSensor.pin)
@@ -120,20 +128,6 @@ class FirmwareAndFsmTest {
         assertTrue(semaforo.getEstado())
         semaforo.desactivar()
         assertFalse(semaforo.getEstado())
-
-        val buzzer = ActiveBuzzer(pin = 8)
-        assertFalse(buzzer.getEstado())
-        buzzer.activar()
-        assertTrue(buzzer.getEstado())
-        buzzer.desactivar()
-        assertFalse(buzzer.getEstado())
-
-        val ventilador = CabinFan(pinRele = 10)
-        assertFalse(ventilador.getEstado())
-        ventilador.activar()
-        assertTrue(ventilador.getEstado())
-        ventilador.desactivar()
-        assertFalse(ventilador.getEstado())
     }
 
     @Test

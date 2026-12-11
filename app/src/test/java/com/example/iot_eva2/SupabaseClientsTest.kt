@@ -1,9 +1,9 @@
 package com.example.iot_eva2
 
-import com.example.iot_eva2.data.firebase.FirebaseAuth
-import com.example.iot_eva2.data.firebase.FirebaseDatabase
-import com.example.iot_eva2.data.firebase.FirebaseFirestore
-import com.example.iot_eva2.data.firebase.MqttManager
+import com.example.iot_eva2.data.supabase.MqttManager
+import com.example.iot_eva2.data.supabase.SupabaseAuditClient
+import com.example.iot_eva2.data.supabase.SupabaseAuth
+import com.example.iot_eva2.data.supabase.SupabaseDatabase
 import com.example.iot_eva2.domain.model.EstadoBarrera
 import com.example.iot_eva2.domain.model.RegistroAuditoria
 import com.example.iot_eva2.domain.model.Telemetria
@@ -14,14 +14,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
-class FirebaseClientsTest {
+class SupabaseClientsTest {
 
     @Test
-    fun testFirebaseAuthLifecycle() {
-        val auth = FirebaseAuth.getInstance()
+    fun testSupabaseAuthLifecycle() {
+        val auth = SupabaseAuth.getInstance()
         assertNotNull(auth.getCurrentUserUid())
 
-        val signedIn = auth.signInWithCustomToken("custom_token_123")
+        val signedIn = auth.signInWithToken("custom_jwt_123")
         assertTrue(signedIn)
         assertNotNull(auth.getCurrentUserUid())
 
@@ -30,45 +30,47 @@ class FirebaseClientsTest {
     }
 
     @Test
-    fun testFirebaseFirestoreAuditCollection() {
-        val firestore = FirebaseFirestore.getInstance()
-        val auditCollection = firestore.collection("auditoria")
+    fun testSupabaseAuditLogsTable() {
+        val auditClient = SupabaseAuditClient.getInstance()
+        val auditTable = auditClient.table("audit_logs")
 
-        val initialCount = auditCollection.get().size
+        val initialCount = auditTable.selectAll().size
 
         val record = RegistroAuditoria(
             logId = UUID.randomUUID().toString(),
             timestamp = System.currentTimeMillis(),
             usuarioId = "admin-valdivia",
             accion = "CALIBRAR_BARRERA",
-            endpoint = "/api/v1/barrier/calibrate",
+            endpoint = "/functions/v1/dispatch-barrier-command",
             ipOrigen = "10.0.0.1",
             payloadHash = "hash123"
         )
-        auditCollection.add(record)
+        auditTable.insert(record)
 
-        val updatedList = auditCollection.get()
+        val updatedList = auditTable.selectAll()
         assertEquals(initialCount + 1, updatedList.size)
         assertTrue(updatedList.any { it.accion == "CALIBRAR_BARRERA" && it.usuarioId == "admin-valdivia" })
     }
 
     @Test
-    fun testFirebaseDatabaseTelemetriaSync() {
-        val db = FirebaseDatabase.getInstance()
-        val ref = db.getReference("caseta/telemetria")
+    fun testSupabaseDatabaseTelemetriaSync() {
+        val db = SupabaseDatabase.getInstance()
+        val channel = db.getReference("caseta/telemetria")
 
         val telemetria = Telemetria(
             timestamp = 1700000000000L,
             vehiculosContados = 405,
             autoEnPista = true,
+            emisorHw489Activo = true,
+            receptorHw490HazRecibido = false,
+            vehiculoEnMedio = true,
             estadoBarrera = EstadoBarrera.ABIERTA_90_DEG,
             impactoDetectado = false,
-            luxAmbiente = 92.5f,
-            ventiladorActivo = true
+            luxAmbiente = 92.5f
         )
 
-        ref.setValue(telemetria)
-        assertNotNull(ref)
+        channel.setValue(telemetria)
+        assertNotNull(channel)
     }
 
     @Test
@@ -76,13 +78,8 @@ class FirebaseClientsTest {
         val mqtt = MqttManager(brokerUri = "ssl://broker.hivemq.com:8883")
         assertEquals("ssl://broker.hivemq.com:8883", mqtt.brokerUri)
 
-        val connected = mqtt.connect()
-        assertTrue(connected)
-
-        val subscribed = mqtt.subscribeTopic("peaje/telemetria")
-        assertTrue(subscribed)
-
-        val published = mqtt.publishMessage("peaje/comando", "OPEN:test-uuid")
-        assertTrue(published)
+        assertTrue(mqtt.connect())
+        assertTrue(mqtt.subscribeTopic("peaje/telemetria"))
+        assertTrue(mqtt.publishMessage("peaje/comando", "OPEN:test-uuid"))
     }
 }
