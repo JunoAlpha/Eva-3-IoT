@@ -1,124 +1,124 @@
-# ??? Sistema de Peaje AutÛnomo e Inteligente IoT - App Android Gateway
-## DocumentaciÛn Integral de Testing, Aseguramiento de Calidad (QA) y CI/CD
-### AdaptaciÛn MetodolÛgica basada en el Est·ndar de *La Receta de la Abuela*
+# ??? Sistema de Peaje Aut√≥nomo e Inteligente IoT - App Android Gateway
+## Documentaci√≥n Integral de Testing, Aseguramiento de Calidad (QA) y CI/CD
+### Adaptaci√≥n Metodol√≥gica basada en el Est√°ndar de *La Receta de la Abuela*
 
 ---
 
 ## ?? 1. Resumen y Contexto del Proyecto
 
-Este repositorio contiene la soluciÛn para el **Sistema de Control de Acceso Vehicular y Peaje Inteligente IoT (EvaluaciÛn 2)**. El sistema combina una aplicaciÛn mÛvil Android nativa moderna (Gateway administrativo y de operador) junto con la emulaciÛn y control en tiempo real del firmware embebido para peajes (sensores, servomotores, sem·foros, telemetrÌa y protocolos de comunicaciÛn seguros).
+Este repositorio contiene la soluci√≥n para el **Sistema de Control de Acceso Vehicular y Peaje Inteligente IoT (Evaluaci√≥n 2)**. El sistema combina una aplicaci√≥n m√≥vil Android nativa moderna (Gateway administrativo y de operador) junto con la emulaci√≥n y control en tiempo real del firmware embebido para peajes (sensores, servomotores, sem√°foros, telemetr√≠a y protocolos de comunicaci√≥n seguros).
 
-Inspirado en el plan de aseguramiento de calidad, escaneo est·tico (SAST), pruebas de integridad y compuertas de calidad (*QA Gates*) implementados en el proyecto *La Receta de la Abuela*, se ha establecido una arquitectura de pruebas adaptada al ecosistema **Android / Kotlin / IoT**, verificando rigurosamente la adecuaciÛn funcional, la seguridad criptogr·fica bajo normativas **NIST SP 800-63B** y la fiabilidad seg˙n **ISO/IEC 25010**.
+Inspirado en el plan de aseguramiento de calidad, escaneo est√°tico (SAST), pruebas de integridad y compuertas de calidad (*QA Gates*) implementados en el proyecto *La Receta de la Abuela*, se ha establecido una arquitectura de pruebas adaptada al ecosistema **Android / Kotlin / IoT**, verificando rigurosamente la adecuaci√≥n funcional, la seguridad criptogr√°fica bajo normativas **NIST SP 800-63B** y la fiabilidad seg√∫n **ISO/IEC 25010**.
 
 ---
 
-## ??? 2. Arquitectura y Stack TecnolÛgico
+## ??? 2. Arquitectura y Stack Tecnol√≥gico
 
 ```
 +-----------------------------------------------------------------+
-¶                     Capa UI (Jetpack Compose)                   ¶
-¶   DashboardScreen ï LoginScreen ï ProfileScreen ï Dialogs QA    ¶
+¬¶                     Capa UI (Jetpack Compose)                   ¬¶
+¬¶   DashboardScreen ‚Ä¢ LoginScreen ‚Ä¢ ProfileScreen ‚Ä¢ Dialogs QA    ¬¶
 +-----------------------------------------------------------------+
-                                  ¶ Observa StateFlow
+                                  ¬¶ Observa StateFlow
 +---------------------------------?-------------------------------+
-¶              Capa de Dominio y Seguridad (Domain)               ¶
-¶   DomainModels (RBAC, ComandoApertura) ï TotpEngine ï NIST      ¶
+¬¶              Capa de Dominio y Seguridad (Domain)               ¬¶
+¬¶   DomainModels (RBAC, ComandoApertura) ‚Ä¢ TotpEngine ‚Ä¢ NIST      ¬¶
 +-----------------------------------------------------------------+
-                   ¶                              ¶
+                   ¬¶                              ¬¶
 +------------------?--------------+ +-------------?---------------+
-¶  Capa de Datos y Persistencia   ¶ ¶  Firmware Emulado IoT       ¶
-¶  Room SQLite (User, Payment,    ¶ ¶  PeajeController (FSM)      ¶
-¶  Alert DAOs) ï StateFlow Repos  ¶ ¶  TCRT5000 ï SW420 ï SG90    ¶
+¬¶  Capa de Datos y Persistencia   ¬¶ ¬¶  Firmware Emulado IoT       ¬¶
+¬¶  Room SQLite (User, Payment,    ¬¶ ¬¶  PeajeController (FSM)      ¬¶
+¬¶  Alert DAOs) ‚Ä¢ StateFlow Repos  ¬¶ ¬¶  TCRT5000 ‚Ä¢ SW420 ‚Ä¢ SG90    ¬¶
 +---------------------------------+ +-----------------------------+
-                   ¶                              ¶
+                   ¬¶                              ¬¶
 +------------------?------------------------------?---------------+
-¶              IntegraciÛn Cloud, TelemetrÌa y Red                ¶
-¶   Firebase Firestore ï Realtime DB ï HiveMQ (Broker MQTT)       ¶
+¬¶              Integraci√≥n Cloud, Telemetr√≠a y Red                ¬¶
+¬¶   Firebase Firestore ‚Ä¢ Realtime DB ‚Ä¢ HiveMQ (Broker MQTT)       ¬¶
 +-----------------------------------------------------------------+
 ```
 
-- **Lenguaje & Plataforma:** Kotlin 2.2, Android SDK 37 (CompilaciÛn), Min SDK 24.
+- **Lenguaje & Plataforma:** Kotlin 2.2, Android SDK 37 (Compilaci√≥n), Min SDK 24.
 - **Interfaz de Usuario:** Jetpack Compose con Material 3, Navigation Compose.
-- **Persistencia Local:** Room Database v4 (SQLite con soporte de migraciones autom·ticas).
+- **Persistencia Local:** Room Database v4 (SQLite con soporte de migraciones autom√°ticas).
 - **Concurrencia:** Kotlin Coroutines (`Dispatchers.IO`) & `StateFlow` reactivo.
-- **Seguridad y CriptografÌa:** Android Keystore (AES-256-GCM), PBKDF2-HMAC-SHA256, Motor TOTP (MFA AAL2), ProtecciÛn Anti-Replay por Nonce/Timestamp.
-- **Firmware IoT Emulado:** M·quina de Estados Finitos (`PeajeController`), Sensores (`TCRT5000` Infrarrojo, `SW-420` VibraciÛn/Impacto, `LDR` IluminaciÛn, `TTP223` T·ctil), Actuadores (`SG90` Servomotor pluma, Sem·foro LED Keyes, Buzzer Activo, RelÈ ventilador de caseta).
-- **Servicios Cloud:** Firebase Authentication, Cloud Firestore (Bit·cora inmutable), Firebase Realtime Database (TelemetrÌa viva), Broker MQTT (HiveMQ sobre TLS).
+- **Seguridad y Criptograf√≠a:** Android Keystore (AES-256-GCM), PBKDF2-HMAC-SHA256, Motor TOTP (MFA AAL2), Protecci√≥n Anti-Replay por Nonce/Timestamp.
+- **Firmware IoT Emulado:** M√°quina de Estados Finitos (`PeajeController`), Sensores (`TCRT5000` Infrarrojo, `SW-420` Vibraci√≥n/Impacto, `LDR` Iluminaci√≥n, `TTP223` T√°ctil), Actuadores (`SG90` Servomotor pluma, Sem√°foro LED Keyes, Buzzer Activo, Rel√© ventilador de caseta).
+- **Servicios Cloud:** Firebase Authentication, Cloud Firestore (Bit√°cora inmutable), Firebase Realtime Database (Telemetr√≠a viva), Broker MQTT (HiveMQ sobre TLS).
 
 ---
 
-## ?? 3. Cat·logo Detallado de Pruebas Realizadas
+## ?? 3. Cat√°logo Detallado de Pruebas Realizadas
 
-Se diseÒÛ e implementÛ una suite automatizada de **24 pruebas unitarias** en el directorio `app/src/test/java/com/example/iot_eva2/`, agrupadas por responsabilidades y niveles de la pir·mide de pruebas:
+Se dise√±√≥ e implement√≥ una suite automatizada de **24 pruebas unitarias** en el directorio `app/src/test/java/com/example/iot_eva2/`, agrupadas por responsabilidades y niveles de la pir√°mide de pruebas:
 
 ### 3.1. Pruebas de Modelos de Dominio y Reglas de Negocio (`DomainModelsTest.kt`)
 Valida la integridad del modelo de datos y el cumplimiento estricto de las reglas operativas y de seguridad:
-1. `testRbacOperadorAccessRestrictions`: Confirma que un usuario con rol `Operador` tenga restringido de forma absoluta el acceso y ejecuciÛn de comandos remotos (`tieneAccesoRemoto() == false`).
-2. `testRbacAdministradorPrivileges`: Valida que el rol `Administrador` cuente con privilegios remotos habilitados y soporte de validaciÛn de sesiÛn MFA.
-3. `testComandoAperturaFreshCommandIsValid`: Comprueba que una orden de apertura reciÈn emitida con autor legÌtimo sea aprobada como v·lida.
-4. `testComandoAperturaReplayAttackExpiredRejected`: **Seguridad Anti-Replay** ó Simula la interceptaciÛn de un comando legÌtimo emitido hace m·s de 5 minutos (300.000 ms) y verifica que el sistema lo rechace inmediatamente.
-5. `testComandoAperturaEmptyAuthorRejected`: Comprueba que Ûrdenes sin autor o con identificador en blanco sean rechazadas.
-6. `testTelemetriaAlarmaActivaPorImpacto`: Verifica que la bandera de alarma general se active ante cualquier seÒal de impacto fÌsico en la pista.
-7. `testTelemetriaAlarmaActivaPorBarreraBloqueada`: Verifica activaciÛn de alarma cuando la pluma entra en estado `BLOQUEADA_COLISION`.
+1. `testRbacOperadorAccessRestrictions`: Confirma que un usuario con rol `Operador` tenga restringido de forma absoluta el acceso y ejecuci√≥n de comandos remotos (`tieneAccesoRemoto() == false`).
+2. `testRbacAdministradorPrivileges`: Valida que el rol `Administrador` cuente con privilegios remotos habilitados y soporte de validaci√≥n de sesi√≥n MFA.
+3. `testComandoAperturaFreshCommandIsValid`: Comprueba que una orden de apertura reci√©n emitida con autor leg√≠timo sea aprobada como v√°lida.
+4. `testComandoAperturaReplayAttackExpiredRejected`: **Seguridad Anti-Replay** ‚Äî Simula la interceptaci√≥n de un comando leg√≠timo emitido hace m√°s de 5 minutos (300.000 ms) y verifica que el sistema lo rechace inmediatamente.
+5. `testComandoAperturaEmptyAuthorRejected`: Comprueba que √≥rdenes sin autor o con identificador en blanco sean rechazadas.
+6. `testTelemetriaAlarmaActivaPorImpacto`: Verifica que la bandera de alarma general se active ante cualquier se√±al de impacto f√≠sico en la pista.
+7. `testTelemetriaAlarmaActivaPorBarreraBloqueada`: Verifica activaci√≥n de alarma cuando la pluma entra en estado `BLOQUEADA_COLISION`.
 8. `testTransaccionCobroEmisionRecibo`: Valida el formato correcto de recibos de cobro y montos asociados ($1.500).
-9. `testRegistroAuditoriaHashIntegrity`: Verifica la consistencia y no-repudio de los atributos de auditorÌa forense (`logId`, `payloadHash`, `ipOrigen`).
+9. `testRegistroAuditoriaHashIntegrity`: Verifica la consistencia y no-repudio de los atributos de auditor√≠a forense (`logId`, `payloadHash`, `ipOrigen`).
 
-### 3.2. Pruebas del Firmware y M·quina de Estados IoT (`FirmwareAndFsmTest.kt`)
-Valida el ciclo de vida, la lÛgica de control en tiempo real y los contratos de hardware de caseta:
+### 3.2. Pruebas del Firmware y M√°quina de Estados IoT (`FirmwareAndFsmTest.kt`)
+Valida el ciclo de vida, la l√≥gica de control en tiempo real y los contratos de hardware de caseta:
 1. `testInitialFsmStateIsReposo`: Comprueba el arranque del controlador en estado inicial `REPOSO`, contador vehicular en 403 y alarma desactivada.
-2. `testFsmVehicleDetectionTransition`: Simula detecciÛn de vehÌculo en pista por sensor infrarrojo TCRT5000 y valida la transiciÛn inmediata a `ESPERANDO_PAGO`.
-3. `testFsmBarrierOpenFlow`: Valida la apertura de pluma (`abrirPluma()`), transiciÛn a `PASO_AUTORIZADO` y registro de tiempo de apertura.
+2. `testFsmVehicleDetectionTransition`: Simula detecci√≥n de veh√≠culo en pista por sensor infrarrojo TCRT5000 y valida la transici√≥n inmediata a `ESPERANDO_PAGO`.
+3. `testFsmBarrierOpenFlow`: Valida la apertura de pluma (`abrirPluma()`), transici√≥n a `PASO_AUTORIZADO` y registro de tiempo de apertura.
 4. `testFsmBarrierCloseFlow`: Valida el ciclo completo de retorno a `REPOSO` tras completarse el cruce vehicular.
-5. `testFsmCollisionAlarmProtocol`: **Seguridad FÌsica de Caseta** ó Simula impacto violento registrado por el sensor de vibraciÛn SW-420 durante el descenso de la barrera. Verifica que el sistema aborte inmediatamente el descenso, pase a estado crÌtico `ALERTA_CHOQUE` y active la seÒal sonora/visual de alarma (`alarmaActiva = true`).
-6. `testFsmResetRestoresNormalState`: Valida que el protocolo de calibraciÛn y reset restablezca el sistema al estado seguro `REPOSO`.
+5. `testFsmCollisionAlarmProtocol`: **Seguridad F√≠sica de Caseta** ‚Äî Simula impacto violento registrado por el sensor de vibraci√≥n SW-420 durante el descenso de la barrera. Verifica que el sistema aborte inmediatamente el descenso, pase a estado cr√≠tico `ALERTA_CHOQUE` y active la se√±al sonora/visual de alarma (`alarmaActiva = true`).
+6. `testFsmResetRestoresNormalState`: Valida que el protocolo de calibraci√≥n y reset restablezca el sistema al estado seguro `REPOSO`.
 7. `testSensorsReading`: Verifica las lecturas basales de los sensores emulados (TCRT5000, TTP223, SW420 y LDR en 85% de lux ambiental).
-8. `testActuatorsOperation`: Valida el cambio de estado de actuadores: servomotor SG90 (90∞ abierta / 0∞ cerrada), sem·foro Keyes (Rojo/Verde), buzzer activo y relÈ de iluminaciÛn/ventilador.
-9. `testPeripheralInterfacesInitialization`: Valida inicializaciÛn de interfaces perifÈricas (pantalla LCD 16x2 I2C, matriz LED 12x8 y puente de red ESP32 en modo Access Point).
+8. `testActuatorsOperation`: Valida el cambio de estado de actuadores: servomotor SG90 (90¬∞ abierta / 0¬∞ cerrada), sem√°foro Keyes (Rojo/Verde), buzzer activo y rel√© de iluminaci√≥n/ventilador.
+9. `testPeripheralInterfacesInitialization`: Valida inicializaci√≥n de interfaces perif√©ricas (pantalla LCD 16x2 I2C, matriz LED 12x8 y puente de red ESP32 en modo Access Point).
 
-### 3.3. Pruebas de Seguridad, TOTP MFA y SesiÛn (`SecurityTotpTest.kt`)
-Valida los mecanismos de autenticaciÛn reforzada y contingencia conforme a **NIST SP 800-63B**:
-1. `testTotpEngineCodeGenerationFormat`: Verifica que el algoritmo `TotpEngine` genere cÛdigos de exactamente 6 dÌgitos numÈricos, con relleno de ceros a la izquierda y basados en ventanas de 30 segundos.
-2. `testTotpEngineValidation`: Valida la aceptaciÛn de cÛdigos de 6 dÌgitos dentro de la ventana de sincronizaciÛn y el rechazo inmediato de cadenas de longitud incorrecta o vacÌas.
-3. `testAuthSessionActiveAndExpiration`: Verifica que una sesiÛn JWT sea v·lida mientras no supere su marca `expiresAt`, y que el mÈtodo `isExpired()` retorne `true` una vez cumplida la ventana temporal.
-4. `testAuthSessionClaimsHandling`: Valida la extracciÛn segura de *claims* (estado MFA, ID de caseta, nonce de sesiÛn).
+### 3.3. Pruebas de Seguridad, TOTP MFA y Sesi√≥n (`SecurityTotpTest.kt`)
+Valida los mecanismos de autenticaci√≥n reforzada y contingencia conforme a **NIST SP 800-63B**:
+1. `testTotpEngineCodeGenerationFormat`: Verifica que el algoritmo `TotpEngine` genere c√≥digos de exactamente 6 d√≠gitos num√©ricos, con relleno de ceros a la izquierda y basados en ventanas de 30 segundos.
+2. `testTotpEngineValidation`: Valida la aceptaci√≥n de c√≥digos de 6 d√≠gitos dentro de la ventana de sincronizaci√≥n y el rechazo inmediato de cadenas de longitud incorrecta o vac√≠as.
+3. `testAuthSessionActiveAndExpiration`: Verifica que una sesi√≥n JWT sea v√°lida mientras no supere su marca `expiresAt`, y que el m√©todo `isExpired()` retorne `true` una vez cumplida la ventana temporal.
+4. `testAuthSessionClaimsHandling`: Valida la extracci√≥n segura de *claims* (estado MFA, ID de caseta, nonce de sesi√≥n).
 
-### 3.4. Pruebas de Servicios Cloud, TelemetrÌa y MQTT (`FirebaseClientsTest.kt`)
+### 3.4. Pruebas de Servicios Cloud, Telemetr√≠a y MQTT (`FirebaseClientsTest.kt`)
 Valida la capa de conectividad externa y persistencia distribuida:
-1. `testFirebaseAuthLifecycle`: Valida el flujo de autenticaciÛn mediante tokens personalizados y el cierre de sesiÛn (`signOut()`).
-2. `testFirebaseFirestoreAuditCollection`: Valida la inserciÛn inmutable de eventos de auditorÌa y consulta de bit·cora histÛrica.
-3. `testFirebaseDatabaseTelemetriaSync`: Valida la publicaciÛn reactiva del objeto `Telemetria` hacia el nodo `caseta/telemetria` de Realtime Database.
-4. `testMqttManagerProtocol`: Valida la conexiÛn al broker HiveMQ (`ssl://broker.hivemq.com:8883`), suscripciÛn al tÛpico `peaje/telemetria` y publicaciÛn de Ûrdenes de apertura en `peaje/comando`.
+1. `testFirebaseAuthLifecycle`: Valida el flujo de autenticaci√≥n mediante tokens personalizados y el cierre de sesi√≥n (`signOut()`).
+2. `testFirebaseFirestoreAuditCollection`: Valida la inserci√≥n inmutable de eventos de auditor√≠a y consulta de bit√°cora hist√≥rica.
+3. `testFirebaseDatabaseTelemetriaSync`: Valida la publicaci√≥n reactiva del objeto `Telemetria` hacia el nodo `caseta/telemetria` de Realtime Database.
+4. `testMqttManagerProtocol`: Valida la conexi√≥n al broker HiveMQ (`ssl://broker.hivemq.com:8883`), suscripci√≥n al t√≥pico `peaje/telemetria` y publicaci√≥n de √≥rdenes de apertura en `peaje/comando`.
 
 ---
 
-## ?? 4. Resultados Obtenidos en la EjecuciÛn de Pruebas
+## ?? 4. Resultados Obtenidos en la Ejecuci√≥n de Pruebas
 
-Tanto la suite de pruebas unitarias como el an·lisis est·tico de cÛdigo fueron ejecutados directamente mediante el Gradle Wrapper:
+Tanto la suite de pruebas unitarias como el an√°lisis est√°tico de c√≥digo fueron ejecutados directamente mediante el Gradle Wrapper:
 
 ```bash
-# EjecuciÛn de pruebas unitarias locales
+# Ejecuci√≥n de pruebas unitarias locales
 ./gradlew testDebugUnitTest
 
-# EjecuciÛn de escaneo est·tico y SAST
+# Ejecuci√≥n de escaneo est√°tico y SAST
 ./gradlew lintDebug
 ```
 
-### MÈtricas de EjecuciÛn
+### M√©tricas de Ejecuci√≥n
 
-| MÈtrica de QA | Resultado Obtenido | Estado |
+| M√©trica de QA | Resultado Obtenido | Estado |
 | :--- | :--- | :--- |
 | **Total de Pruebas Ejecutadas** | **24 pruebas** | ? 100% Pasadas |
 | **Pruebas Fallidas / Errores** | **0 fallos, 0 errores** | ? Cero defectos |
-| **Tiempo de EjecuciÛn de Tests** | **22.4 segundos** | ? Alta velocidad |
+| **Tiempo de Ejecuci√≥n de Tests** | **22.4 segundos** | ? Alta velocidad |
 | **Errores Bloqueantes Android Lint** | **0 errores** | ? Aprobado |
-| **Advertencias No CrÌticas de Lint** | 31 (estilo KTX, recursos redundantes) | ?? Gestionadas vÌa baseline |
-| **GeneraciÛn de Reportes** | XML, HTML JUnit y SARIF | ? Exportados en build |
+| **Advertencias No Cr√≠ticas de Lint** | 31 (estilo KTX, recursos redundantes) | ?? Gestionadas v√≠a baseline |
+| **Generaci√≥n de Reportes** | XML, HTML JUnit y SARIF | ? Exportados en build |
 
 ---
 
 ## ?? 5. Configuraciones y Plantillas de Workflow para GitHub
 
-Para replicar el esquema de integraciÛn continua y control de calidad estricto implementado en *La Receta de la Abuela*, se establecieron las siguientes configuraciones dentro del directorio `.github/`:
+Para replicar el esquema de integraci√≥n continua y control de calidad estricto implementado en *La Receta de la Abuela*, se establecieron las siguientes configuraciones dentro del directorio `.github/`:
 
 ### 5.1. Pipeline CI/CD Automatizado (`.github/workflows/android-qa.yml`)
 Flujo de trabajo disparado ante cualquier `push` o `pull_request` sobre ramas clave (`main`, `dev`, `develop`, `feat/**`, `fix/**`, `qa/**`):
@@ -139,9 +139,9 @@ permissions:
   contents: read
 
 jobs:
-  # 1. AN¡LISIS EST¡TICO Y SEGURIDAD (SAST)
+  # 1. AN√ÅLISIS EST√ÅTICO Y SEGURIDAD (SAST)
   lint-and-sast:
-    name: An·lisis Est·tico y Seguridad (Android Lint)
+    name: An√°lisis Est√°tico y Seguridad (Android Lint)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -167,9 +167,9 @@ jobs:
         if: always()
         with: { name: test-results, path: app/build/reports/tests/testDebugUnitTest/ }
 
-  # 3. VERIFICACI”N DE COMPILACI”N Y EMPAQUETADO APK
+  # 3. VERIFICACI√ìN DE COMPILACI√ìN Y EMPAQUETADO APK
   build-apk:
-    name: CompilaciÛn de Binario y Empaquetado APK
+    name: Compilaci√≥n de Binario y Empaquetado APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -182,7 +182,7 @@ jobs:
 
   # 4. COMPUERTA DE CALIDAD FINAL (QA GATE)
   qa-gate:
-    name: QA Gate (AprobaciÛn Final de Calidad y Seguridad)
+    name: QA Gate (Aprobaci√≥n Final de Calidad y Seguridad)
     runs-on: ubuntu-latest
     needs: [lint-and-sast, unit-and-iot-tests, build-apk]
     if: always()
@@ -190,7 +190,7 @@ jobs:
       - name: Evaluar estado del QA Gate
         run: |
           if [ "${{ needs.lint-and-sast.result }}" != "success" ]; then
-            echo "? FallÛ el an·lisis est·tico o escaneo de seguridad (Lint)."
+            echo "? Fall√≥ el an√°lisis est√°tico o escaneo de seguridad (Lint)."
             exit 1
           fi
           if [ "${{ needs.unit-and-iot-tests.result }}" != "success" ]; then
@@ -198,47 +198,47 @@ jobs:
             exit 1
           fi
           if [ "${{ needs.build-apk.result }}" != "success" ]; then
-            echo "? FallÛ la compilaciÛn y empaquetado del APK."
+            echo "? Fall√≥ la compilaci√≥n y empaquetado del APK."
             exit 1
           fi
           echo "=========================================================="
-          echo "? Todos los controles de QA y Seguridad pasaron con Èxito."
-          echo "? APK verificado y aprobado para integraciÛn continua."
+          echo "? Todos los controles de QA y Seguridad pasaron con √©xito."
+          echo "? APK verificado y aprobado para integraci√≥n continua."
           echo "=========================================================="
 ```
 
 ### 5.2. Plantilla de Pull Request (`.github/pull_request_template.md`)
-Estandariza los requisitos obligatorios que cada desarrollador debe completar antes de fusionar cÛdigo:
-- MÛdulos afectados (UI Compose, FSM IoT, Room SQLite, Keystore NIST, Cloud MQTT).
-- Checklist de verificaciÛn: aprobaciÛn de Lint, ejecuciÛn exitosa de pruebas unitarias, verificaciÛn de transiciones FSM y generaciÛn limpia del APK.
+Estandariza los requisitos obligatorios que cada desarrollador debe completar antes de fusionar c√≥digo:
+- M√≥dulos afectados (UI Compose, FSM IoT, Room SQLite, Keystore NIST, Cloud MQTT).
+- Checklist de verificaci√≥n: aprobaci√≥n de Lint, ejecuci√≥n exitosa de pruebas unitarias, verificaci√≥n de transiciones FSM y generaci√≥n limpia del APK.
 
 ### 5.3. Plantilla de Reporte de Bugs (`.github/ISSUE_TEMPLATE/bug_report.yml`)
-Formulario interactivo de GitHub Issues que captura con precisiÛn:
+Formulario interactivo de GitHub Issues que captura con precisi√≥n:
 - Subsistema afectado (desplegable).
-- Pasos ordenados para reproducciÛn del defecto.
-- Entorno de ejecuciÛn (API Level de Android, emulador/dispositivo fÌsico, versiÛn de Java/Gradle).
+- Pasos ordenados para reproducci√≥n del defecto.
+- Entorno de ejecuci√≥n (API Level de Android, emulador/dispositivo f√≠sico, versi√≥n de Java/Gradle).
 - Bloque formateado para logs y trazas de error.
 
 ---
 
-## ?? 6. Comparativa CrÌtica: Resultados Ideales vs. Resultados Reales
+## ?? 6. Comparativa Cr√≠tica: Resultados Ideales vs. Resultados Reales
 
-A continuaciÛn se detalla la matriz de contraste entre los **Criterios de AceptaciÛn Ideales** planteados en la especificaciÛn de calidad y los **Resultados Reales Obtenidos** empÌricamente tras la ejecuciÛn de las herramientas:
+A continuaci√≥n se detalla la matriz de contraste entre los **Criterios de Aceptaci√≥n Ideales** planteados en la especificaci√≥n de calidad y los **Resultados Reales Obtenidos** emp√≠ricamente tras la ejecuci√≥n de las herramientas:
 
-| DimensiÛn de Control | Resultado Ideal Esperado (Criterio de AceptaciÛn) | Resultado Real Obtenido (EjecuciÛn QA) | DesviaciÛn / DiagnÛstico |
+| Dimensi√≥n de Control | Resultado Ideal Esperado (Criterio de Aceptaci√≥n) | Resultado Real Obtenido (Ejecuci√≥n QA) | Desviaci√≥n / Diagn√≥stico |
 | :--- | :--- | :--- | :--- |
-| **Control de Acceso (RBAC)** | El perfil `Operador` no debe poder abrir la barrera remotamente; `Administrador` debe validar MFA. | `Operador.tieneAccesoRemoto() == false` y `Administrador.tieneAccesoRemoto() == true`. Validado en `DomainModelsTest`. | **Cumplimiento 100%**. SeparaciÛn estricta de privilegios. |
-| **ProtecciÛn Anti-Replay** | Comandos de apertura emitidos fuera de la ventana de 5 minutos deben ser rechazados autom·ticamente. | Comandos con `timestampUtc` de m·s de 300.000 ms devuelven `esValido() == false`. Validado en `DomainModelsTest`. | **Cumplimiento 100%**. MitigaciÛn efectiva de ataques de repeticiÛn de red. |
-| **DetecciÛn de ColisiÛn (SW-420)** | Ante impacto fÌsico, el servo debe detenerse, abortar el descenso y activar alarma visual/sonora de inmediato. | El controlador conmuta atÛmicamente a `ALERTA_CHOQUE` y activa la bandera `alarmaActiva = true`. Validado en `FirmwareAndFsmTest`. | **Cumplimiento 100%**. La m·quina de estados bloquea el motor hasta su calibraciÛn manual. |
-| **Segundo Factor (TOTP)** | Algoritmo numÈrico compatible con RFC 6238 en ventanas de 30 segundos, rechazando longitudes distintas a 6 dÌgitos. | `TotpEngine.generateCurrentCode()` emite 6 dÌgitos con padding. ValidaciÛn estricta probada en `SecurityTotpTest`. | **Cumplimiento 100%**. Alineado con nivel AAL2 de NIST SP 800-63B. |
-| **Trazabilidad Forense** | Cada apertura de emergencia debe persistirse inmutablemente con nonce, timestamp y autor. | `FirebaseFirestore.collection("auditoria")` registra y recupera eventos Ìntegros con payload hash. Probado en `FirebaseClientsTest`. | **Cumplimiento 100%**. No-repudio garantizado para auditorÌas. |
-| **An·lisis Est·tico (Lint)** | Cero errores de seguridad o sintaxis en el cÛdigo Kotlin y manifiesto. | `0 errores` detectados en Android Lint. Reportes HTML/SARIF exportados satisfactoriamente. | **Cumplimiento 100%**. 31 advertencias no bloqueantes de estilo KTX catalogadas para optimizaciÛn futura. |
-| **Tolerancia a Concurrencia de Archivos (Windows/OneDrive)** | La compilaciÛn no debe bloquearse por procesos externos de sincronizaciÛn en la nube. | Inicialmente OneDrive bloqueaba `app\build` con `AccessDeniedException`. Se solucionÛ aislando `layout.buildDirectory` en `.gradle-builds`. | **Resuelto y Optimizado**. El build corre limpio en 22 segundos sin interferencias del sistema operativo. |
-| **Compuerta de Calidad (QA Gate)** | Ning˙n cambio inestable o con tests fallidos debe integrarse al cÛdigo base. | El workflow eval˙a la condiciÛn booleana de los 3 jobs simult·neos, bloqueando la integraciÛn ante cualquier fallo. | **Cumplimiento 100%**. Mismo nivel de exigencia que en el pipeline de *La Receta de la Abuela*. |
+| **Control de Acceso (RBAC)** | El perfil `Operador` no debe poder abrir la barrera remotamente; `Administrador` debe validar MFA. | `Operador.tieneAccesoRemoto() == false` y `Administrador.tieneAccesoRemoto() == true`. Validado en `DomainModelsTest`. | **Cumplimiento 100%**. Separaci√≥n estricta de privilegios. |
+| **Protecci√≥n Anti-Replay** | Comandos de apertura emitidos fuera de la ventana de 5 minutos deben ser rechazados autom√°ticamente. | Comandos con `timestampUtc` de m√°s de 300.000 ms devuelven `esValido() == false`. Validado en `DomainModelsTest`. | **Cumplimiento 100%**. Mitigaci√≥n efectiva de ataques de repetici√≥n de red. |
+| **Detecci√≥n de Colisi√≥n (SW-420)** | Ante impacto f√≠sico, el servo debe detenerse, abortar el descenso y activar alarma visual/sonora de inmediato. | El controlador conmuta at√≥micamente a `ALERTA_CHOQUE` y activa la bandera `alarmaActiva = true`. Validado en `FirmwareAndFsmTest`. | **Cumplimiento 100%**. La m√°quina de estados bloquea el motor hasta su calibraci√≥n manual. |
+| **Segundo Factor (TOTP)** | Algoritmo num√©rico compatible con RFC 6238 en ventanas de 30 segundos, rechazando longitudes distintas a 6 d√≠gitos. | `TotpEngine.generateCurrentCode()` emite 6 d√≠gitos con padding. Validaci√≥n estricta probada en `SecurityTotpTest`. | **Cumplimiento 100%**. Alineado con nivel AAL2 de NIST SP 800-63B. |
+| **Trazabilidad Forense** | Cada apertura de emergencia debe persistirse inmutablemente con nonce, timestamp y autor. | `FirebaseFirestore.collection("auditoria")` registra y recupera eventos √≠ntegros con payload hash. Probado en `FirebaseClientsTest`. | **Cumplimiento 100%**. No-repudio garantizado para auditor√≠as. |
+| **An√°lisis Est√°tico (Lint)** | Cero errores de seguridad o sintaxis en el c√≥digo Kotlin y manifiesto. | `0 errores` detectados en Android Lint. Reportes HTML/SARIF exportados satisfactoriamente. | **Cumplimiento 100%**. 31 advertencias no bloqueantes de estilo KTX catalogadas para optimizaci√≥n futura. |
+| **Tolerancia a Concurrencia de Archivos (Windows/OneDrive)** | La compilaci√≥n no debe bloquearse por procesos externos de sincronizaci√≥n en la nube. | Inicialmente OneDrive bloqueaba `app\build` con `AccessDeniedException`. Se solucion√≥ aislando `layout.buildDirectory` en `.gradle-builds`. | **Resuelto y Optimizado**. El build corre limpio en 22 segundos sin interferencias del sistema operativo. |
+| **Compuerta de Calidad (QA Gate)** | Ning√∫n cambio inestable o con tests fallidos debe integrarse al c√≥digo base. | El workflow eval√∫a la condici√≥n booleana de los 3 jobs simult√°neos, bloqueando la integraci√≥n ante cualquier fallo. | **Cumplimiento 100%**. Mismo nivel de exigencia que en el pipeline de *La Receta de la Abuela*. |
 
 ---
 
-## ??? 7. Instrucciones para la EjecuciÛn Local
+## ??? 7. Instrucciones para la Ejecuci√≥n Local
 
 Para reproducir y validar localmente la totalidad del entorno de calidad:
 
@@ -249,7 +249,7 @@ cd "C:\Users\juann\OneDrive\Desktop\IoT Ev2\eva2-IoT"
 # 2. Ejecutar la suite completa de pruebas unitarias
 .\gradlew.bat testDebugUnitTest
 
-# 3. Ejecutar el an·lisis est·tico de Android Lint
+# 3. Ejecutar el an√°lisis est√°tico de Android Lint
 .\gradlew.bat lintDebug
 
 # 4. Compilar el APK Debug
@@ -259,6 +259,44 @@ cd "C:\Users\juann\OneDrive\Desktop\IoT Ev2\eva2-IoT"
 .\gradlew.bat test lintDebug assembleDebug
 ```
 
-Los reportes interactivos generados se encontrar·n disponibles en:
+Los reportes interactivos generados se encontrar√°n disponibles en:
 - **Reporte de Pruebas Unitarias:** `C:\Users\juann\.gradle-builds\IoT-Ev2\app\reports\tests\testDebugUnitTest\index.html`
-- **Reporte de An·lisis Android Lint:** `C:\Users\juann\.gradle-builds\IoT-Ev2\app\reports\lint-results-debug.html`
+- **Reporte de An√°lisis Android Lint:** `C:\Users\juann\.gradle-builds\IoT-Ev2\app\reports\lint-results-debug.html`
+
+---
+
+## 8. Plano de Conexiones de Sensores y Actuadores (Arduino)
+
+Distribuci√≥n f√≠sica de pines del firmware (`sketch_dec1b/sketch_dec1b.ino`) en la placa **Arduino UNO R4 WiFi** (referencia visual adicional en `docs/Plano_Montaje_Real.html`):
+
+### Tabla de Conexiones (Pinout)
+
+| Componente / M√≥dulo | Funci√≥n en el Sistema | Pin de Se√±al (Digital) | Alimentaci√≥n (`+` / `VCC`) | Tierra (`-` / `GND`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Sensor de inclinaci√≥n HW-513** | Detecci√≥n de inclinaci√≥n o impacto en la pluma | `S` ‚Üí **D2** | `+` ‚Üí **Positivo (5V)** | `-` ‚Üí **Negativo (GND)** |
+| **Sensor pulsador HW-483** | Apertura local (corto) / Reset alarma (3 s) | `S` ‚Üí **D3** | `+` ‚Üí **Positivo (5V)** | `-` ‚Üí **Negativo (GND)** |
+| **Sensor HW-489 (Emisor IR)** | Emisor de barrera infrarroja vehicular | `S` ‚Üí **D5** | `+` ‚Üí **Positivo (5V)** | `-` ‚Üí **Negativo (GND)** |
+| **Fotoresistencia MH Sensor Series** | Detecci√≥n de iluminaci√≥n en caseta (LDR) | `DO` ‚Üí **D7** | `VCC` ‚Üí **Positivo (5V)** | `GND` ‚Üí **Negativo (GND)** |
+| **Sensor HW-490 (Receptor IR)** | Receptor de barrera infrarroja vehicular | `S` ‚Üí **D8** | `+` ‚Üí **Positivo (5V)** | `-` ‚Üí **Negativo (GND)** |
+| **Servomotor SG90** | Accionamiento mec√°nico de la pluma/barrera | `S` ‚Üí **D9** | `VCC` ‚Üí **Positivo (5V)** | `GND` ‚Üí **Negativo (GND)** |
+| **Sem√°foro Traffic Lights KEYES** | Se√±alizaci√≥n de estado (Verde, Amarillo, Rojo) | `Green` ‚Üí **D10**, `Yellow` ‚Üí **D11**, `Red` ‚Üí **D12** | *(alimentado por pines digitales)* | `GND` ‚Üí **Negativo (GND)** |
+
+### Diagrama Esquem√°tico de Cableado
+
+```text
+                         +--------------------------+
+                         |   Arduino UNO R4 WiFi    |
+                         +--------------------------+
+  HW-513 (Inclinaci√≥n)   | S   ---> D2              |
+  HW-483 (Pulsador)      | S   ---> D3              |
+  HW-489 (Emisor IR)     | S   ---> D5              |
+  MH Sensor Series (LDR) | DO  ---> D7              |
+  HW-490 (Receptor IR)   | S   ---> D8              |
+  Servomotor SG90        | S   ---> D9              |
+  Traffic Lights KEYES   | G   ---> D10             |
+                         | Y   ---> D11             |
+                         | R   ---> D12             |
+                         +--------------------------+
+  Bus de Alimentaci√≥n:   5V (Positivo) ---> + / VCC de HW-513, HW-483, HW-489, MH Sensor, HW-490, SG90
+  Bus de Tierra:         GND (Negativo) --> - / GND de todos los m√≥dulos (incluyendo KEYES)
+```
